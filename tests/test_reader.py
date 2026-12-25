@@ -136,3 +136,88 @@ def test_reader_settings_have_defaults():
     cfg = config.load_config()
     assert cfg["reader_mode"]
     assert not cfg["reader_block_ads"]     # the sites live off their ads
+
+
+def test_a_packaged_app_without_the_reader_points_to_the_download(monkeypatch):
+    pytest.importorskip("PyQt6")
+    import ui.main_window as mw
+    error = ImportError("No module named 'PyQt6.QtWebEngineCore'")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert "releases/latest" in mw.reader_problem(error)
+    assert "pip install" not in mw.reader_problem(error)
+    assert "couldn't start" in mw.reader_problem(RuntimeError("no text view"))
+
+
+@pytest.fixture
+def reader(tmp_path, monkeypatch):
+    """A reader whose pages load instantly, without a browser engine."""
+    pytest.importorskip("PyQt6.QtWebEngineWidgets")
+    from PyQt6.QtCore import QUrl
+    from ui import reader_window as rw
+
+    class FakePage:
+        address = ""
+
+        def url(self):
+            return QUrl(self.address)
+
+    novel = make_novel(_id="n1")
+    opened = []
+    page = FakePage()
+
+    def set_url(url):
+        opened.append(url.toString())
+        page.address = url.toString()
+
+    silent = types.SimpleNamespace(
+        hide=lambda: None, setText=lambda text: None, setVisible=lambda on: None,
+        start=lambda: None, stop=lambda: None, isActive=lambda: False, isChecked=lambda: True)
+    fake = types.SimpleNamespace(
+        novel=novel, opened=opened, page=page, view=types.SimpleNamespace(setUrl=set_url),
+        positions=reading.ReadingPositions(tmp_path / "positions.json"),
+        novel_id=None, chapter=None, page_url="", scroll=0.0, restore_url="", restore_scroll=0.0,
+        closing=False, loading=False, checks=0, shown=[],
+        chapter_label=silent, progress_button=silent, check_timer=silent, reader_action=silent,
+        repo=types.SimpleNamespace(get_by_id=lambda novel_id: novel),
+        setWindowTitle=lambda title: None, _update_filters=lambda: None, _read_scroll=lambda: None,
+        _show_view=lambda: None, _show_progress=lambda: None)
+    fake._call_text = lambda name, value: fake.shown.append(value)
+    for name in ("open_novel", "_start_loading", "_save_position", "_page_checked"):
+        setattr(fake, name, types.MethodType(getattr(rw.ReaderWindow, name), fake))
+
+    def chapter_opened(url, title):
+        fake.chapter = reading.chapter_from_page(url, title)[0]
+        fake._save_position()
+
+    fake._chapter_opened = chapter_opened
+    fake.answer = lambda: fake._page_checked(
+        {"url": page.address, "title": "", "heading": "", "blocks": [{"kind": "text", "text": "x"}]})
+    return fake
+
+
+def test_read_on_the_open_chapter_changes_nothing(reader):
+    reader.open_novel(reader.novel)
+    reader.answer()
+    reader.scroll = 0.5
+    reader.open_novel(reader.novel)
+    assert len(reader.opened) == 1
+    assert (reader.chapter, reader.page_url) == ("7", PHOENIX + "/chapter-7")
+    assert reader.positions.get("n1")["scroll"] == 0.5
+
+
+def test_a_saved_place_is_not_used_for_another_chapter(reader):
+    reader.positions.save("n1", PHOENIX + "/chapter-7", "7", 0.5)
+    reader.open_novel(reader.novel)
+    assert reader.restore_scroll == 0.5
+    reader.page.address = PHOENIX + "/chapter-8"     # moved on before it had loaded
+    reader.answer()
+    assert (reader.chapter, reader.scroll) == ("8", 0.0)
+
+
+def test_a_page_that_failed_can_be_opened_again(reader):
+    reader.open_novel(reader.novel)
+    reader.loading = False                           # it gave up without any text
+    reader.open_novel(reader.novel)
+    assert reader.loading
+    reader.answer()
+    assert reader.chapter == "7"

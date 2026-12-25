@@ -12,7 +12,7 @@ Built with Python and PyQt6 — stored locally, no database server required.
 [![PyQt6](https://img.shields.io/badge/PyQt6-6.4+-green.svg)](https://riverbankcomputing.com/software/pyqt)
 [![Storage](https://img.shields.io/badge/Storage-Local%20JSON-lightgrey.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.5.0-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.0.0-orange.svg)](CHANGELOG.md)
 
 </div>
 
@@ -38,7 +38,7 @@ Supports **Novelfire**, **NovelPhoenix**, **Wuxiaworld**, **FreeWebNovel**, **Fl
 | **Updated Badge** | Cards that received new data during auto-refresh show a gold Updated badge |
 | **Chapter Tracking** | Decimal chapters (2.5, 0.01), a real "Not started" state, chapters behind, and completion %. +1 and progress follow each site's full chapter list, including gaps, chapter 0 and locked (paid) chapters |
 | **Novels and Manga** | Each entry is a novel or a manga; a novel and its manhwa adaptation are tracked separately and never mixed up |
-| **Built-in Reader** | **Read** opens your current chapter in the app as clean text, with previous/next, text size and width controls, color themes and optional ad blocking. Moving on to the next chapter updates your progress. For novels, not manga |
+| **Built-in Reader** | **Read** opens your current chapter in the app as clean text, with previous/next, text size and width controls, color themes and optional ad blocking (off by default). Moving on to the next chapter updates your progress. Included in both downloads, nothing extra to install. For novels, not manga |
 | **Status Management** | Ongoing, Completed, Hiatus, Dropped, Planned. Auto-refresh never overrides a novel you marked Dropped or Planned |
 | **Search & Filter** | Filter by status, search by title/author/notes, sort by last read / rating / progress |
 | **Cover Storage** | Images stored as local files — your entire library lives in one JSON file plus a covers folder, no server required |
@@ -147,7 +147,7 @@ No database server to install — everything is stored locally in a JSON file.
 ### 1. Get Library of Yore
 
 **Option A — Portable (Recommended)**
-Download `LibraryOfYore.exe` from the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page. Drop it anywhere and run it. No installation needed.
+Download `LibraryOfYore.exe` from the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page. Drop it anywhere and run it. No installation needed, and the built-in reader is included.
 
 **Option B — Installer**
 Download `LibraryOfYore_Setup.exe` and run it to install to Program Files with a Start Menu shortcut.
@@ -210,11 +210,16 @@ python build.py --folder
 # Clean old build artifacts first
 python build.py --clean
 
-# Or just double-click the batch file
-build.bat
+# Everything a release needs, in release/ (needs Inno Setup 6 on Windows)
+python build.py --release
 ```
 
-> **Note:** `build.bat` produces a single `dist\LibraryOfYore.exe`. The first launch after a fresh build is ~2–4 seconds slower as PyInstaller extracts itself; subsequent launches are faster.
+On Windows you only need Python. Double-click one of these, and it installs the packages (into `.build_env`, so your own Python isn't changed), builds, and checks that the built-in reader works:
+
+- **`build.bat`**: the portable app, `dist\LibraryOfYore.exe`
+- **`build_release.bat`**: everything for a release, in the `release\` folder: the portable app, the installer, the browser extension's zip and `SHA256.txt`
+
+> **Note:** the portable app is one large file (about 200 MB), because the reader needs a browser engine. It unpacks itself to a temporary folder every time it starts, so it opens more slowly than the installed app.
 
 ### Linux
 
@@ -248,8 +253,8 @@ It copies the app to `~/.local/bin` and adds a menu entry with an icon, without 
 ### Creating a Windows Installer (optional)
 
 1. Install [Inno Setup 6](https://jrsoftware.org/isdl.php)
-2. Run `build_release.bat` — it builds the exe and then calls Inno Setup automatically
-3. Output: `installer\LibraryOfYore_Setup.exe`
+2. Double-click `build_release.bat`: it builds the app and then calls Inno Setup automatically
+3. Output: `release\LibraryOfYore_Setup.exe`
 
 ---
 
@@ -262,9 +267,9 @@ Library-of-Yore/
 |-- config.py               # App configuration, paths, asset loader
 |-- startup.py              # Opt-in "Start with Windows" via the per-user Run registry key
 |-- requirements.txt        # Python dependencies
-|-- build.py                # PyInstaller build script (--folder / default onefile)
-|-- build.bat               # One-click single-file portable build
-|-- build_release.bat       # Full automated build + Inno Setup installer
+|-- build.py                # PyInstaller build script (default onefile / --folder / --release), checks the reader in every build
+|-- build.bat               # One click: installs the packages and builds the portable app
+|-- build_release.bat       # One click: portable app, installer, extension zip and checksums in release\
 |-- installer.iss           # Inno Setup installer config (folder-mode build)
 |-- .gitignore
 |-- LICENSE
@@ -304,7 +309,10 @@ Library-of-Yore/
 |   |-- main_window.py      # Primary window (grid, sidebar, toolbar, system tray, refresh/update timers)
 |   |-- novel_card.py       # Individual novel card widget
 |   |-- add_novel_dialog.py # Add/Edit novel with live scraping
-|   `-- import_dialog.py    # Import preview + background worker that finds links, details and covers
+|   |-- import_dialog.py    # Import preview + background worker that finds links, details and covers
+|   |-- reader_window.py    # Built-in reader: loads a chapter's page and shows its text
+|   |-- reader_script.js    # Runs in the site's page and copies the chapter's text out of it
+|   `-- reader_text.qml     # Draws the text, with smooth scrolling
 |
 |-- utils/
 |   |-- helpers.py          # Image download, resize, bytes-to-pixmap
@@ -312,7 +320,9 @@ Library-of-Yore/
 |   |-- matching.py         # Matching a URL or title to a saved entry; duplicate check
 |   |-- importing.py        # Reading CSV/JSON/XML/TXT library files, import plan, filling in imported entries
 |   |-- exporting.py        # Excel, CSV, JSON and XML export
-|   `-- updates.py          # GitHub "new version available" check
+|   |-- updates.py          # GitHub "new version available" check
+|   |-- reading.py          # Chapter links and saved positions for the reader
+|   `-- adblock.py          # Optional ad blocking for the reader (EasyList)
 |
 |-- tests/                  # pytest suite: python -m pytest tests
 `-- tools/
@@ -385,7 +395,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full details.
 
 Thanks to everyone who has helped build Library of Yore:
 
-- [@Musstavo](https://github.com/Musstavo): Linux support ([#11](https://github.com/NurAbir/Library-of-Yore/pull/11)) and the option to quit when the window is closed ([#13](https://github.com/NurAbir/Library-of-Yore/pull/13)), both in 2.5.0
+- [@Musstavo](https://github.com/Musstavo): Linux support ([#11](https://github.com/NurAbir/Library-of-Yore/pull/11)) and the option to quit when the window is closed ([#13](https://github.com/NurAbir/Library-of-Yore/pull/13)), both in 2.5.0; the built-in reader ([#15](https://github.com/NurAbir/Library-of-Yore/pull/15)) in 3.0.0
 
 ---
 

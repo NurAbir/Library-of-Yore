@@ -1,5 +1,6 @@
 """Main application window for LibraryOfYore."""
 import os
+import sys
 import webbrowser
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
@@ -108,6 +109,20 @@ class NovelRefreshWorker(QThread):
             except Exception:
                 pass  # Non-fatal — skip silently and move to next novel
         return updated
+
+
+def reader_problem(error: Exception) -> str:
+    """What to tell the user when the built-in reader can't be opened."""
+    if not isinstance(error, ImportError):
+        text = "The built-in reader couldn't start. Everything else in the app still works."
+    elif getattr(sys, "frozen", False):
+        # The build checks for the reader, so this is a home-made build
+        text = ("This copy of the app was built without the reader. Download the latest version from:\n\n"
+                "https://github.com/NurAbir/Library-of-Yore/releases/latest")
+    else:
+        text = ("The built-in reader needs an extra package. Install it with:\n\n"
+                "pip install PyQt6-WebEngine")
+    return f"{text}\n\nDetails: {error}"
 
 
 class MainWindow(QMainWindow):
@@ -609,17 +624,16 @@ class MainWindow(QMainWindow):
             try:
                 # Imported here: loading the browser engine is slow
                 from ui.reader_window import ReaderWindow
-            except ImportError as e:
-                QMessageBox.information(
-                    self, "Reader Not Installed",
-                    "The built-in reader needs an extra package. Install it with:\n\n"
-                    f"pip install PyQt6-WebEngine\n\nDetails: {e}"
-                )
+                reader = ReaderWindow(self.repo)
+            except Exception as e:
+                QMessageBox.information(self, "Reader Not Available", reader_problem(e))
                 return
-            self.reader_window = ReaderWindow(self.repo)
+            self.reader_window = reader
             self.reader_window.progress_changed.connect(self._on_reader_progress)
             self.reader_window.destroyed.connect(self._on_reader_closed)
         self.reader_window.open_novel(novel)
+        if self.reader_window.isMinimized():
+            self.reader_window.showNormal()
         self.reader_window.show()
         self.reader_window.raise_()
         self.reader_window.activateWindow()

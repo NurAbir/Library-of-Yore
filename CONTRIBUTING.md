@@ -35,7 +35,7 @@ Thank you for your interest in contributing!
 
 ### Versioning and Releases
 
-`config.APP_VERSION` is the source of truth; `python tools/check_version.py` (run by CI) fails if the extension manifest, `installer.iss`, the README badge, the manual or the changelog disagree. The app's update check reads GitHub's *latest* release, so tag releases `vX.Y.Z`, mark the newest one **Latest**, and attach `LibraryOfYore_Setup.exe` with exactly that name.
+`config.APP_VERSION` is the source of truth; `python tools/check_version.py` (run by CI) fails if the extension manifest, `installer.iss`, the README badge, the manual or the changelog disagree. The app's update check reads GitHub's *latest* release, so tag releases `vX.Y.Z`, mark the newest one **Latest**, and attach `LibraryOfYore_Setup.exe` with exactly that name. On Windows, double-clicking `build_release.bat` makes every file for the release, with those names, in the `release\` folder.
 
 ### Code Style
 
@@ -51,7 +51,7 @@ To add support for a new novel site:
 1. Create `scrapers/yoursite.py`
 2. Inherit from `BaseScraper`
 3. Implement `scrape(self, url) -> ScraperResult`. Load pages with `fetch_html()` / `fetch_json()` from `scrapers/base.py`: they try a plain request first and fall back to a real browser (Edge, Chrome or Playwright's Chromium) when a site blocks it
-4. Add to `scrapers/__init__.py` factory, and add `--hidden-import scrapers.yoursite` to `build.py`, `build.bat` and `build_release.bat`
+4. Add to `scrapers/__init__.py` factory, and add `scrapers.yoursite` to `COMMON_HIDDEN_IMPORTS` in `build.py` (the batch files use that list too)
 5. Chapter numbers are strings, never floats: set `result.latest_chapter` with `utils.chapters.parse_chapter(...)` (e.g. `"621"`, `"2.5"`)
 6. If the site lists every chapter, also fill `result.chapter_list` (and `result.locked_list` for paid chapters) so progress follows the real list. For a manga site, set `result.content_type = "manga"` and add the site's `SOURCE_NAME` to `TYPE_AWARE_SOURCES` in `database/models.py` (that lets a refresh correct the entry's type). `scrapers/flamecomics.py` is the reference for a full chapter list, `scrapers/mangafire.py` for a site where only the newest chapter is trusted
 7. If a site fills its content in with JavaScript, pass a `ready` check to `fetch_html` (see `scrapers/mangafire.py`) so a plain response that only holds the page shell is retried in the browser. Add tests in `tests/` using a saved copy of a real page (`tools/capture_mangafire.py` shows how to capture one), and test with real URLs. Don't guess a page's markup: if a field can't be checked, leave it empty rather than risk overwriting good data on refresh

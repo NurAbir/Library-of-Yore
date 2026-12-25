@@ -10,6 +10,7 @@ opened, because loading the browser engine is slow.
 """
 import json
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from PyQt6.QtWebEngineCore import (
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QLabel, QMainWindow, QMenu, QSizePolicy, QStackedWidget, QToolBar, QToolButton, QWidget
+    QLabel, QMainWindow, QMenu, QStackedWidget, QToolBar, QToolButton, QWidget
 )
 
 from config import APP_DATA_DIR, get_asset_path, load_config, save_config
@@ -133,6 +134,7 @@ class ReaderWindow(QMainWindow):
         self.novel_id = None
         self.chapter = None
         self.scroll = 0.0
+        self.restore_url = ""      # the page restore_scroll belongs to
         self.restore_scroll = 0.0
         self.page_url = ""         # the page whose chapter is open
         self.loading = False
@@ -195,6 +197,7 @@ class ReaderWindow(QMainWindow):
         self.view.setPage(self.page)
         self.page.urlChanged.connect(self._page_changed)
         self.page.loadFinished.connect(self._page_loaded)
+        self.page.renderProcessTerminated.connect(self._page_crashed)
         self.page.left_site.connect(self._show_blocked_link)
 
         self.text_view = QQuickView()
@@ -274,15 +277,16 @@ class ReaderWindow(QMainWindow):
             self.ads_action.setToolTip("Needs the adblock package: pip install adblock")
         self._add_action(bar, "Open in browser", self._open_in_browser, "Open this page in your web browser")
 
-        space = QWidget()
-        space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        bar.addWidget(space)
+        # In the status bar, because a toolbar hides what doesn't fit
         self.chapter_label = QLabel()
         self.chapter_label.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; padding: 0 8px;")
-        bar.addWidget(self.chapter_label)
-        self.progress_action = self._add_action(
-            bar, "Set as my progress", self._set_progress, "Save this chapter as where you are")
-        self.progress_action.setVisible(False)
+        self.progress_button = QToolButton()
+        self.progress_button.setText("Set as my progress")
+        self.progress_button.setToolTip("Save this chapter as where you are")
+        self.progress_button.clicked.connect(self._set_progress)
+        self.progress_button.hide()
+        self.statusBar().addPermanentWidget(self.chapter_label)
+        self.statusBar().addPermanentWidget(self.progress_button)
 
     def _add_menu(self, bar, text, tip, names, current, slot):
         """A toolbar button with a menu where one name is chosen."""
@@ -308,18 +312,26 @@ class ReaderWindow(QMainWindow):
         """Show a novel, continuing where you stopped."""
         self._read_scroll()
         self._save_position()
+        url, scroll = reading.start_link(novel, self.positions.get(novel._id))
+        if novel._id == self.novel_id and self.page_url and _same_page(url, self.page_url):
+            self._show_progress()
+            return   # this chapter is open already
         self.novel_id = novel._id
         self.chapter = None
         self.page_url = ""
         self.setWindowTitle(novel.title)
         self.chapter_label.setText("")
-        self.progress_action.setVisible(False)
+        self.progress_button.hide()
         self._update_filters()
 
-        url, scroll = reading.start_link(novel, self.positions.get(novel._id))
         self.page.home = novel.source_url
+        self.restore_url = url
         self.restore_scroll = scroll
+        # Loading the same link again doesn't count as a change of page
+        is_reload = _same_page(url, self.page.url().toString())
         self.view.setUrl(QUrl(url))
+        if is_reload:
+            self._start_loading()
 
     def _page_changed(self, url):
         if self.closing or url.scheme() not in ("http", "https"):
@@ -330,8 +342,12 @@ class ReaderWindow(QMainWindow):
         self._save_position()
         self.chapter = None
         self.scroll = 0.0
+        self._start_loading()
+
+    def _start_loading(self):
+        """Look for the chapter text until it's there."""
         self.page_url = ""
-        self.progress_action.setVisible(False)
+        self.progress_button.hide()
         self.checks = 0
         self.loading = True
         self.chapter_label.setText("Loading\u2026")
@@ -339,9 +355,27 @@ class ReaderWindow(QMainWindow):
         self.check_timer.start()
 
     def _page_loaded(self, ok):
-        if not ok and not self.closing and not self.page_url:
+        if self.closing or self.page_url:
+            return
+        if not ok:
             self._stop_loading()
             self.statusBar().showMessage("The page didn't finish loading. Check your connection.", 8000)
+        elif not self.check_timer.isActive():
+            # Reloaded by the site or by you, for example after a check that
+            # you're human. The page stays in view until its text is found.
+            self.checks = SHOW_PAGE_AFTER
+            self.check_timer.start()
+
+    def _page_crashed(self, *details):
+        if self.closing:
+            return
+        self._save_position()
+        self.check_timer.stop()
+        self.page_url = ""
+        self.chapter = None
+        self.progress_button.hide()
+        self._stop_loading()
+        self.statusBar().showMessage("The page stopped working. Click Read on the novel to open it again.")
 
     def _stop_loading(self):
         self.loading = False
@@ -401,7 +435,9 @@ class ReaderWindow(QMainWindow):
         self.check_timer.stop()
         self.loading = False
         self.page_url = result["url"]
-        self.scroll = self.restore_scroll
+        # Only the page it was saved for, not whichever opens next
+        self.scroll = self.restore_scroll if _same_page(self.page_url, self.restore_url) else 0.0
+        self.restore_url = ""
         self.restore_scroll = 0.0
         self._call_text("show", json.dumps(
             {"heading": result["heading"], "blocks": result["blocks"], "part": self.scroll}))
@@ -463,7 +499,7 @@ class ReaderWindow(QMainWindow):
         if not is_current and novel.current_chapter is not None:
             text += "  (your progress: " + novel.current_chapter + ")"
         self.chapter_label.setText(text)
-        self.progress_action.setVisible(not is_current)
+        self.progress_button.setVisible(not is_current)
 
     def _set_progress(self):
         if self.chapter is None:
@@ -571,12 +607,13 @@ class ReaderWindow(QMainWindow):
         _save_setting("reader_block_ads", enabled)
         self.interceptor.enabled = enabled
         self._update_filters()
-        self.page_url = ""         # read the page again once it has reloaded
-        self.checks = 0
-        self.loading = True
-        self._show_view()
+        # Read the page again once it has reloaded, and stay where you are
+        if self.page_url:
+            self._read_scroll()
+            self.restore_url = self.page_url
+            self.restore_scroll = self.scroll
         self.view.reload()
-        self.check_timer.start()
+        self._start_loading()
 
     def _change_font(self, step: int):
         self.font_size = _limit(self.font_size + step, DEFAULT_FONT_SIZE, FONT_SIZES)
@@ -650,6 +687,27 @@ class ReaderWindow(QMainWindow):
         self.page.deleteLater()
         event.accept()
         self.deleteLater()
+
+
+def self_check(app) -> None:
+    """Raise an error if the reader can't read a page (see main.check_reader)."""
+    window = ReaderWindow(None)
+    result = []
+    text = "This is a test page. " * 30
+    # The script is added to every page, so it has to answer on this one
+    window.page.loadFinished.connect(lambda ok: window._run_script(
+        window.page, 'loyReader.read({"selectors": []})', result.append))
+    window.page.setHtml(f"<h1>Chapter 1</h1><div><p>{text}</p></div>", QUrl("https://example.com/chapter-1"))
+    deadline = time.monotonic() + 120
+    while not result and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    window.close()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    if not result:
+        raise RuntimeError("The browser engine didn't answer")
+    if not result[0] or not result[0]["blocks"]:
+        raise RuntimeError(f"The reader found no text on the test page: {result[0]}")
 
 
 def _limit(value, default: int, limits: tuple) -> int:

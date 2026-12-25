@@ -2,10 +2,26 @@
 
 All notable changes to Library of Yore.
 
-## [Unreleased]
+## [3.0.0] - 2026-12-25
+
+Read your novels inside the app. The built-in reader was contributed by [@Musstavo](https://github.com/Musstavo). Thank you!
 
 ### Added
-- **Built-in reader** (#8): **Read** on a novel's card opens the chapter you're on inside the app. It loads the site's own page and shows its text without the rest of the page, with previous/next buttons, text size, column width and seven color themes. Going on to the next chapter updates your progress, and the reader remembers where you stopped. **Block ads** can be turned on for the sites' pages (EasyList filter list) and is off by default. Needs the new `PyQt6-WebEngine` and `adblock` packages.
+- **Built-in reader** (#8): **Read** on a novel's card opens the chapter you're on inside the app. It loads the site's own page and shows its text without the rest of the page, with previous/next buttons, text size, column width, seven color themes and smooth scrolling. Going on to the next chapter updates your progress, and the reader remembers where you stopped. For novels, not manga. By [@Musstavo](https://github.com/Musstavo) in [#15](https://github.com/NurAbir/Library-of-Yore/pull/15).
+- **Block ads** in the reader, for when you look at a site's own page (EasyList filter list). Off by default. By [@Musstavo](https://github.com/Musstavo) in [#15](https://github.com/NurAbir/Library-of-Yore/pull/15).
+- **The reader is part of both downloads**, the portable `.exe` and the installer, so there is nothing extra to install. Both are larger because of it: they now contain a browser engine.
+- **One-click release build:** `build_release.bat` installs the packages and puts the portable app, the installer, the extension's zip and their SHA-256 checksums in `release\`. `build.bat` makes only the portable app.
+
+### Fixed
+- **Reader: clicking Read on a chapter that is already open** no longer loses the chapter number and your place, or makes the next chapter open partway down.
+- **Reader: a page that failed to load can be opened again** with **Read**, and a page that reloads by itself (after a check that you're human, for example) is picked up.
+- **Reader: the chapter number and Set as my progress are always visible.** They moved to the bottom of the window, because the toolbar hid them when it was too narrow.
+- **Reader: turning Block ads on or off keeps your place** in the chapter, and **Read** brings back a minimized reader.
+- **A build without the reader is no longer possible by accident.** PyInstaller only warned when a package was missing, and the finished app then said the reader wasn't installed. Every build is now opened once to check that its reader works.
+
+### Changed
+- `build.bat` and `build_release.bat` now run `build.py`, so there is one list of modules to maintain instead of three. They install the packages into `.build_env` and leave your own Python alone.
+- Version bumped to 3.0.0 everywhere (app, extension manifest, installer, README, manual and changelog).
 
 ## [2.5.0] - 2026-12-24
 
