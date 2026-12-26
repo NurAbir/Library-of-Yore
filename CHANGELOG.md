@@ -2,6 +2,26 @@
 
 All notable changes to Library of Yore.
 
+## [3.1.0] - 2026-12-26
+
+Go to any chapter by its number in the reader, and two new sites. The built-in reader these changes build on is by [@Musstavo](https://github.com/Musstavo) ([#15](https://github.com/NurAbir/Library-of-Yore/pull/15)).
+
+### Added
+- **Go to a chapter by its number in the reader:** the box between **Previous** and **Next** shows the chapter that's open. Type a number and press `Enter` (`Ctrl+G` puts the cursor there). Going to a chapter this way doesn't change your progress, unless it's the very next one, and **Back to chapter N** takes you back to where you were. A number the novel doesn't have is answered with the chapters it does have.
+- **The reader loads the next chapter while you read**, so **Next** opens it at once. Your progress changes only when you go there.
+- **The reader opens in full screen.** `F11`, `Esc` or **Exit full screen** makes it an ordinary window.
+- **MVLEMPYR** (mvlempyr.io) and **NovelHall** (novelhall.com) (#14): adding novels, checking for new chapters, the reader and the browser extension. Both give the full chapter list.
+
+- **Novels that start again at chapter 1 in each book** (a few on NovelHall) show their chapters as **Book 3 Ch. 17** or **Volume 4 Ch. 83** everywhere: cards, Edit window, reader, extension and exports. You can type them like that, or shorter (`b3 17`).
+
+### Changed
+- **Reader: Wuxiaworld and Flame Comics novels open at your chapter the first time too.** The reader now asks the site for the chapter's link. Before, it opened the novel's page and you had to find the chapter there.
+- **A site's name is never used as a novel's name.** An entry that was saved under its site's name gets the novel's real name at the next check for new chapters, and the extension no longer matches chapters to such a name.
+- The Edit window says so when a chapter you typed can't be read, instead of saving the novel as not started.
+- The build says when it starts packing the installer, which takes a few minutes and shows nothing until it's done.
+- README and manual: the sizes of the downloads are corrected (about 250 MB for the portable app, about 170 MB for the installer).
+- Version bumped to 3.1.0 everywhere (app, extension manifest, installer, README, manual and changelog).
+
 ## [3.0.0] - 2026-12-25
 
 Read your novels inside the app. The built-in reader was contributed by [@Musstavo](https://github.com/Musstavo). Thank you!

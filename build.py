@@ -35,6 +35,8 @@ COMMON_HIDDEN_IMPORTS = [
     "scrapers.freewebnovel",
     "scrapers.flamecomics",
     "scrapers.mangafire",
+    "scrapers.mvlempyr",
+    "scrapers.novelhall",
     "utils.chapters",
     "utils.matching",
     "utils.importing",
@@ -291,6 +293,7 @@ def build_release() -> None:
     if inno:
         print("\n=== Installer ===")
         build_folder()
+        print("Packing the installer. This takes a few minutes and shows nothing until it's done...", flush=True)
         if subprocess.run([inno, "/Q", os.path.join(BASE_DIR, "installer.iss")], cwd=BASE_DIR).returncode != 0:
             print("ERROR: Inno Setup couldn't make the installer.")
             sys.exit(1)
