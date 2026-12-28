@@ -2,10 +2,23 @@
 
 All notable changes to Library of Yore.
 
-## [Unreleased]
+## [3.2.0] - 2026-12-28
+
+The reader can read to you. **Listen** was contributed by [@Musstavo](https://github.com/Musstavo). Thank you!
 
 ### Added
-- **Listen in the reader** (#16): with [Paradox](https://github.com/NurAbir/Paradox) installed, **Listen** reads the chapter out loud with a local voice. The paragraph being read is marked and the page follows it, clicking a paragraph reads from there, and it can go on to the next chapter by itself. The narrator, the dialogue and the thoughts can each have their own voice, mix of two voices, and speed. The app starts Paradox's server when it's needed and stops it when the reader closes. Paradox isn't included: if it's missing, **Listen** shows where to download it.
+- **Listen in the reader** (#16): with [Paradox](https://github.com/NurAbir/Paradox) installed, **Listen** reads the chapter out loud with a local voice. The paragraph being read is marked and the page follows it, clicking a paragraph reads from there, and it can go on to the next chapter by itself (off until you turn it on, because it updates your progress). The narrator, the dialogue and the thoughts can each have their own voice, mix of two voices, and speed. The app starts Paradox's server when it's needed and stops it when the reader closes. Paradox isn't included. By [@Musstavo](https://github.com/Musstavo) in [#17](https://github.com/NurAbir/Library-of-Yore/pull/17).
+- **A guide for setting up Paradox**, step by step, when you press **Listen** without it or from **Help -> Set Up Listen…**. It opens the right downloads, finds the folder on any drive, runs Paradox's setup, marks what's done, and can repair a setup whose Python is gone. If Paradox stops, the app says why.
+- **Import your MVLEMPYR library** (#18): its JSON export brings in your novels with their links, covers and status, and the highest chapter you marked in each.
+
+### Fixed
+- Files with their list under "bookmarks" are read by **Import** too. Before, they gave "No list of novels found in this JSON file".
+- The installer starts the app through Explorer. Before, the app got a protection meant for the installer, and Windows then blocked the Python that Paradox's setup uses ("untrusted mount point", os error 448). The setup guide also notices this and says what to do.
+- Menu entries that can't be used right now are shown in gray.
+
+### Changed
+- Test files are named after what they test (`test_import_export.py`, `test_site_novelhall.py`), not after a version. The tests are the same.
+- Version bumped to 3.2.0 everywhere (app, extension manifest, installer, README, manual and changelog).
 
 ## [3.1.0] - 2026-12-26
 
@@ -161,7 +174,7 @@ MangaFire (mangafire.to) joins the supported sites, for manga, manhwa and manhua
 - **Loaded in a real browser.** MangaFire fills its chapter list in with JavaScript from an API that other open-source tools report is gated by a per-session token, so a plain request only gets the page shell. `fetch_html` takes an optional `ready` check: a plain response that isn't ready is retried in the browser (Microsoft Edge or Google Chrome, then Playwright's Chromium), which waits for it; a page that loads but never becomes ready is still used. Without `ready`, every other site behaves as before.
 - **Easier troubleshooting.** After a fetch the add dialog lists what wasn't found (including a cover that was found but couldn't be downloaded) and where the page the app received was saved: `mangafire_last_page.html` in the app's `logs` folder (`%LOCALAPPDATA%\LibraryOfYore\logs`). `tools/capture_mangafire.py` does the same from the command line, saves a test fixture and prints what the scraper extracted.
 - Cover images that the image host refuses are retried once with the series page as the Referer, the way a browser requests them.
-- Tests: `tests/test_mangafire.py`, `tests/test_fetch_ready.py`, `tests/test_cover_download.py`, `tests/test_mangafire_dialog.py`, and `tests/test_extension_detector.py`, which runs the extension's detector under Node with scripted pages (skipped when Node isn't installed). One test checks that every site the extension detects is also registered in its manifest, background script and popup.
+- Tests: `tests/test_site_mangafire.py`, `tests/test_page_loading.py`, `tests/test_cover_images.py`, `tests/test_add_and_edit_windows.py`, and `tests/test_extension_mangafire.py`, which runs the extension's detector under Node with scripted pages (skipped when Node isn't installed). One test checks that every site the extension detects is also registered in its manifest, background script and popup.
 
 ### Changed
 - A refresh may now correct an entry's Novel/Manga type for MangaFire as well as Flame Comics (`TYPE_AWARE_SOURCES` in `database/models.py`); the add/edit dialog reads the same list, so the two can't drift apart.

@@ -10,6 +10,10 @@ than by their name:
                    series link is looked up by title after importing (see
                    scrapers.novelfire.NovelfireScraper.find_series_url).
                    "favorite" is not imported.
+  mvlempyr         MVLEMPYR's library export (JSON): "bookmarks" with title,
+                   url ("/novel/..."), image and status, and "chapterBookmarks"
+                   with the chapters you marked. The highest marked chapter of
+                   a novel becomes your current one.
   mangafire        MangaFire's library export: CSV (title, chapter, folder and
                    MyAnimeList/AniList/MangaUpdates links), TXT ("### Reading"
                    sections of "# Title" lines) or XML in MyAnimeList's import
@@ -44,6 +48,7 @@ IMPORT_FORMATS = ("csv", "json", "xml", "txt")
 KIND_OURS = "library-of-yore"
 KIND_NOVELPHOENIX = "novelphoenix"
 KIND_MANGAFIRE = "mangafire"
+KIND_MVLEMPYR = "mvlempyr"
 KIND_GENERIC = "generic"
 
 # Sites whose exports carry titles but no links, and where the link can be
@@ -54,7 +59,14 @@ LINKLESS_SITES = {
     "mangafire": "MangaFire",
 }
 
+_MVLEMPYR = "https://www.mvlempyr.io"
+_MVLEMPYR_CHAPTER_RE = re.compile(r"/chapter/(\d+)-(\d+(?:\.\d+)?)/?(?:[?#].*)?$")
+
 _NP_FIELDS = {"id", "title", "status", "favorite", "notes"}
+
+
+class _Skipped(str):
+    """Stands for an entry that can't be imported: the reason, for the preview."""
 
 
 class ImportFileError(Exception):
@@ -267,6 +279,9 @@ def _row_from_record(record: dict, kind: str, line: int) -> Optional[ImportRow]:
 def _rows(records, kind: str, skipped: List[str]) -> List[ImportRow]:
     rows = []
     for i, record in enumerate(records, start=1):
+        if isinstance(record, _Skipped):
+            skipped.append(str(record))
+            continue
         if not isinstance(record, dict):
             skipped.append(f"Entry {i}: not a record")
             continue
@@ -283,6 +298,54 @@ def _looks_novelphoenix(field_names) -> bool:
     return {"id", "title", "status"} <= names and names <= _NP_FIELDS
 
 
+def _looks_mvlempyr(data: dict) -> bool:
+    marks = data.get("bookmarks")
+    if not isinstance(marks, list):
+        return False
+    return "chapterBookmarks" in data or any(
+        isinstance(m, dict) and re.match(r"(https?://(www\.)?mvlempyr\.\w+)?/novel/", _text(m.get("url")), re.IGNORECASE)
+        for m in marks)
+
+
+def _mvlempyr_records(data: dict) -> list:
+    """The novels of MVLEMPYR's export, with the chapter you marked in each.
+    A marked chapter links to "/chapter/{novel number}-{chapter}", and a
+    novel's number is the name of its cover: ".../15456.webp"."""
+    marked, names = {}, {}
+    chapter_marks = data.get("chapterBookmarks")
+    for mark in chapter_marks if isinstance(chapter_marks, list) else []:
+        match = _MVLEMPYR_CHAPTER_RE.search(_text(mark.get("chapterUrl"))) if isinstance(mark, dict) else None
+        chapter = ch.parse_chapter(match.group(2)) if match else None
+        if chapter is None:
+            continue
+        number = match.group(1)
+        if ch.is_newer(chapter, marked.get(number)):
+            marked[number] = chapter
+        names[number] = _text(mark.get("novelName"))
+
+    records = []
+    for entry in data["bookmarks"]:
+        if not isinstance(entry, dict):
+            records.append(entry)
+            continue
+        record = dict(entry)
+        if _text(entry.get("url")).startswith("/"):
+            record["url"] = _MVLEMPYR + _text(entry["url"])
+        cover = re.search(r"/(\d+)\.\w+(?:\?.*)?$", _text(entry.get("image")))
+        number = cover.group(1) if cover else None
+        if number not in marked:
+            title = matching._normalize_title(_text(entry.get("title")))
+            number = next((n for n, name in names.items()
+                           if n in marked and title and matching._normalize_title(name) == title), None)
+        if number is not None:
+            record.setdefault("current_chapter", marked.pop(number))
+        records.append(record)
+    for number in marked:
+        records.append(_Skipped(f"{names[number] or 'A novel'}: only a chapter is marked, "
+                                "the novel isn't in the library"))
+    return records
+
+
 def _read_json(text: str):
     try:
         data = json.loads(text)
@@ -291,7 +354,9 @@ def _read_json(text: str):
     if isinstance(data, dict):
         if data.get("format") == KIND_OURS and isinstance(data.get("library"), list):
             return KIND_OURS, data["library"]
-        records = next((data[k] for k in ("library", "novels", "items", "books", "list")
+        if _looks_mvlempyr(data):
+            return KIND_MVLEMPYR, _mvlempyr_records(data)
+        records = next((data[k] for k in ("library", "novels", "items", "books", "list", "bookmarks")
                         if isinstance(data.get(k), list)), None)
         if records is None:
             raise ImportFileError("No list of novels found in this JSON file.")

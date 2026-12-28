@@ -11,6 +11,7 @@ from utils import importing as IM
 _KIND_LABELS = {
     IM.KIND_OURS: "Library of Yore export",
     IM.KIND_NOVELPHOENIX: "Site library export (NovelPhoenix format)",
+    IM.KIND_MVLEMPYR: "MVLEMPYR library export",
     IM.KIND_MANGAFIRE: "MangaFire / MyAnimeList list export",
     IM.KIND_GENERIC: "List of novels",
 }

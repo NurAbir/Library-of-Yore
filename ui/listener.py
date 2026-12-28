@@ -7,10 +7,11 @@ into a single sound stream, so there are no gaps between them.
 import io
 import json
 import math
+import sys
 import wave
 from array import array
 
-from PyQt6.QtCore import QByteArray, QObject, QProcess, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QByteArray, QObject, QProcess, QProcessEnvironment, QTimer, QUrl, pyqtSignal
 from PyQt6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QMediaDevices
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkReply, QNetworkRequest
 
@@ -83,7 +84,7 @@ class Listener(QObject):
 
     # Controls
 
-    def start(self, script: list, block: int = None):
+    def start(self, script: list, block: int = None, paused: bool = False):
         """Read a script, from a block number if given."""
         clips = {}
         if script and script == self.upcoming:
@@ -96,9 +97,11 @@ class Listener(QObject):
         self.place = self._place_of(block)
         self.next_place = self.place
         self.active = True
-        self.paused = False
+        self.paused = paused
         self.said = ""
         if self.ready:
+            if paused:
+                self._say("Paused")
             self._continue()
         else:
             self.waited = 0
@@ -151,7 +154,13 @@ class Listener(QObject):
         self.ready = False
         if self.process is not None:
             self.process.finished.disconnect(self._server_ended)
-            self.process.terminate()
+            self.process.errorOccurred.disconnect(self._server_error)
+            if sys.platform == "win32":
+                # A console program there ignores a polite request, and waiting
+                # for it froze the window. The server has nothing to save.
+                self.process.kill()
+            else:
+                self.process.terminate()
             if not self.process.waitForFinished(3000):
                 self.process.kill()
                 self.process.waitForFinished(2000)
@@ -209,6 +218,8 @@ class Listener(QObject):
             return
         if answer.get("model_ready"):
             self.ready = True
+            if self.paused:
+                self._say("Paused")
             self._ask_voices()
             self._continue()
             return
@@ -218,7 +229,7 @@ class Listener(QObject):
             return
         self.waited += 1
         if self.waited > START_LIMIT:
-            self._fail("Paradox is taking too long to start." + self._log_hint())
+            self._fail("Paradox is taking too long to start.", self._log_text())
             return
         self._say("Loading the voice\u2026")
         self.check_timer.start(CHECK_MS)
@@ -227,27 +238,46 @@ class Listener(QObject):
         if self.folder is None:
             return False
         command = listening.server_command(self.folder)
-        if command is None:
-            return False
+        if command is None or listening.is_broken(self.folder):
+            return False      # the setup guide helps with both
         self.log = LOGS_DIR / "paradox.log"
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.process.setStandardOutputFile(str(self.log))
         self.process.setWorkingDirectory(str(self.folder))
+        # Otherwise a letter that Windows' old code pages don't have, in a
+        # message or a folder's name, would end the program
+        environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("PYTHONIOENCODING", "utf-8:replace")
+        self.process.setProcessEnvironment(environment)
         self.process.finished.connect(self._server_ended)
-        self.process.start(command[0], [command[1], "--port", str(self.port), "--format", "wav"])
+        self.process.errorOccurred.connect(self._server_error)
+        with listening.own_libraries():
+            self.process.start(command[0], [command[1], "--port", str(self.port), "--format", "wav"])
         return True
 
     def _server_ended(self):
         self.process = None
         self.ready = False
         if self.active:
-            self._fail("Paradox stopped unexpectedly." + self._log_hint())
+            self._fail("Paradox stopped.", self._log_text())
 
-    def _log_hint(self) -> str:
+    def _server_error(self, error):
+        if error == QProcess.ProcessError.FailedToStart:
+            reason = self.process.errorString() if self.process is not None else ""
+            self.process = None
+            if self.active:
+                self._fail("Paradox couldn't be started. " + reason)
+
+    def _log_text(self) -> str:
+        """The end of what Paradox wrote, in words for the user."""
         if self.log is None:
             return ""
-        return f" Its messages are in {self.log}"
+        try:
+            text = self.log.read_bytes()[-20000:].decode("utf-8", errors="replace")
+        except OSError:
+            return ""
+        return listening.stop_reason(text)
 
     def _ask_voices(self):
         reply = self.network.get(QNetworkRequest(QUrl(self.address + "/voices")))
@@ -338,6 +368,9 @@ class Listener(QObject):
         """Write as much sound as fits, and follow what is being heard."""
         if not self.active or self.paused:
             return
+        if self.sink is not None and self.sink.error() in (QAudio.Error.IOError, QAudio.Error.FatalError):
+            self._sound_lost()
+            return
         while True:
             if not self.waiting and not self._take_clip():
                 break
@@ -351,6 +384,14 @@ class Listener(QObject):
             self.waiting = self.waiting[sent:]
             self.written += sent
         self._follow()
+
+    def _sound_lost(self):
+        """The sound output is gone, for example headphones that were
+        unplugged. Repeat the paragraph on the one that is used now."""
+        if self.block is None:
+            self._fail("The sound stopped. Check that a sound output is connected.")
+        else:
+            self._speak_again()
 
     def _take_clip(self) -> bool:
         """Get the next clip ready to be written. False if it isn't here yet."""
@@ -458,7 +499,9 @@ class Listener(QObject):
             self.said = text
             self.status.emit(text)
 
-    def _fail(self, message: str):
+    def _fail(self, message: str, reason: str = ""):
+        if reason:
+            message += "\n\n" + reason
         self.clear()
         self.ready = False
         self.failed.emit(message)

@@ -12,7 +12,7 @@ Built with Python and PyQt6 — stored locally, no database server required.
 [![PyQt6](https://img.shields.io/badge/PyQt6-6.4+-green.svg)](https://riverbankcomputing.com/software/pyqt)
 [![Storage](https://img.shields.io/badge/Storage-Local%20JSON-lightgrey.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-3.1.0-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.2.0-orange.svg)](CHANGELOG.md)
 
 </div>
 
@@ -39,11 +39,11 @@ Supports **Novelfire**, **NovelPhoenix**, **Wuxiaworld**, **FreeWebNovel**, **MV
 | **Chapter Tracking** | Decimal chapters (2.5, 0.01), a real "Not started" state, chapters behind, and completion %. +1 and progress follow each site's full chapter list, including gaps, chapter 0 and locked (paid) chapters |
 | **Novels and Manga** | Each entry is a novel or a manga; a novel and its manhwa adaptation are tracked separately and never mixed up |
 | **Built-in Reader** | **Read** opens your current chapter in full screen as clean text, and loads the next chapter while you read, so **Next** opens it at once. It has previous/next buttons, a box to go to any chapter by its number, text size and width controls, color themes and optional ad blocking (off by default). Moving on to the next chapter updates your progress. Included in both downloads, nothing extra to install. For novels, not manga |
-| **Listen** | The reader can read chapters out loud with [Paradox](https://github.com/NurAbir/Paradox), a separate local text-to-speech program. Voices, speed, pause, and going on to the next chapter |
+| **Listen** | The reader can read chapters out loud with [Paradox](https://github.com/NurAbir/Paradox), a separate free program that makes the voices on your own computer. It marks the paragraph being read, and the narrator, dialogue and thoughts can each have their own voice and speed. It can go on to the next chapter by itself (off by default). A guide in the app helps you set Paradox up |
 | **Status Management** | Ongoing, Completed, Hiatus, Dropped, Planned. Auto-refresh never overrides a novel you marked Dropped or Planned |
 | **Search & Filter** | Filter by status, search by title/author/notes, sort by last read / rating / progress |
 | **Cover Storage** | Images stored as local files — your entire library lives in one JSON file plus a covers folder, no server required |
-| **Import & Export** | Export to Excel, CSV, JSON or XML. Import CSV, JSON, XML or TXT: this app's own exports, NovelPhoenix's library export, MangaFire's (CSV, MyAnimeList-style XML or TXT), or any list with a title column. A preview shows what will be added, duplicates are skipped, and links, covers and chapters are found in the background |
+| **Import & Export** | Export to Excel, CSV, JSON or XML. Import CSV, JSON, XML or TXT: this app's own exports, NovelPhoenix's and MVLEMPYR's library exports, MangaFire's (CSV, MyAnimeList-style XML or TXT), or any list with a title column. A preview shows what will be added, duplicates are skipped, and links, covers and chapters are found in the background |
 | **No Duplicates** | Adding a series that's already in your library (by hand, by import or from the extension) is refused, and a same-title entry from another site is only added if you say so |
 | **Update Check** | Once a day the app checks GitHub for a newer release and offers to open its download page (**Help -> Check for Updates**; can be turned off) |
 | **Dark Theme** | Antique-gold accent on a charcoal slate palette — easy on the eyes for long reading sessions |
@@ -63,7 +63,7 @@ Supports **Novelfire**, **NovelPhoenix**, **Wuxiaworld**, **FreeWebNovel**, **MV
 | [NovelPhoenix](https://novelphoenix.com) | Novels | Yes | Yes | Yes | Yes (JSON, CSV, XML) |
 | [Wuxiaworld](https://www.wuxiaworld.com) | Novels | Yes | Yes | Yes | The site has no export |
 | [FreeWebNovel](https://freewebnovel.com) | Novels | Yes | Yes | Yes | The site has no export |
-| [MVLEMPYR](https://www.mvlempyr.io) | Novels | Yes | Yes | Yes | Not known |
+| [MVLEMPYR](https://www.mvlempyr.io) | Novels | Yes | Yes | Yes | Yes: JSON |
 | [NovelHall](https://www.novelhall.com) | Novels | Yes | Yes | Yes | Not known |
 | [Flame Comics](https://flamecomics.xyz) | Novels | Yes | Yes | Yes | Not known |
 | [Flame Comics](https://flamecomics.xyz) | Manga / manhwa | Yes | Yes | Yes | Not known |
@@ -71,7 +71,7 @@ Supports **Novelfire**, **NovelPhoenix**, **Wuxiaworld**, **FreeWebNovel**, **MV
 
 - **Extension tracking:** the browser extension records the chapter you're reading. On Flame Comics it reads the chapter number from the page title and also catches chapter changes made with Flame's Previous/Next buttons, which don't reload the page. On MangaFire the reader URL (`/title/{id}-{slug}/chapter/{internal id}`) identifies the series but its last part is an internal id, not the chapter number, so the extension reads the number from the page (tab title, headings, the selected chapter); a chapter read in any language counts toward the same series.
 - **Auto-refresh:** every title from these sites is re-checked when the app starts and every 6 hours while it runs (titles the site marks Completed are skipped). If no site could be reached at all (for example right after Windows sign-in, before the network is up), it tries again 10 minutes later.
-- **Importing a site's library export:** these exports list titles but no links, so after importing, each title is looked up on that site in the background (NovelPhoenix/Novelfire: the page made from the title, then the site's search; MangaFire: the site's search). A page is used only if its title matches exactly; anything not found is listed so you can paste its link in Edit. MangaFire's search needs a real browser, so a large MangaFire import takes a while (several seconds per title).
+- **Importing a site's library export:** MVLEMPYR's has links. The others list titles but no links, so after importing, each title is looked up on that site in the background (NovelPhoenix/Novelfire: the page made from the title, then the site's search; MangaFire: the site's search). A page is used only if its title matches exactly; anything not found is listed so you can paste its link in Edit. MangaFire's search needs a real browser, so a large MangaFire import takes a while (several seconds per title).
 - **Full chapter list:** (every site except MangaFire, see below) the app knows every chapter the site has, so **+1** follows the real list (2 -> 2.5 -> 3, gaps skipped), progress counts real chapters, and locked (paid) chapters are counted separately. How it's known:
   - **Flame Comics** and **Wuxiaworld** send their chapter data with the novel page.
   - **NovelHall** lists 500 chapters to a page. The app reads all the pages, so adding a very long novel can take some seconds; later checks load only the first and the last page. Chapters the site skips are skipped by **+1** too. A few novels start again at chapter 1 in each book or volume; those chapters are shown as **Book 3 Ch. 17**, and **+1** goes from the last chapter of a book to the first of the next.
@@ -160,7 +160,7 @@ Download `LibraryOfYore_Setup.exe` and run it to install to Program Files with a
 
 The main window opens immediately — there's nothing to install or configure first. On the first launch the app also asks whether it may start automatically with Windows (you can change this later under **File -> Start with Windows**). Titles from every supported site begin auto-refreshing in the background.
 
-Already keep a list on NovelPhoenix or MangaFire? Export it there and bring it in with **File -> Import Library…** (see the [User Manual](USER_MANUAL.md#13-importing--exporting-your-library)).
+Already keep a list on NovelPhoenix, MVLEMPYR or MangaFire? Export it there and bring it in with **File -> Import Library…** (see the [User Manual](USER_MANUAL.md#13-importing--exporting-your-library)).
 
 > **Upgrading to 2.1.0?** Your library is converted automatically on first launch (chapter 0 becomes "Not started"). Older versions can't open it afterwards; the dated copies in `backups\` are your way back.
 
@@ -317,6 +317,9 @@ Library-of-Yore/
 |   |-- novel_card.py       # Individual novel card widget
 |   |-- add_novel_dialog.py # Add/Edit novel with live scraping
 |   |-- import_dialog.py    # Import preview + background worker that finds links, details and covers
+|   |-- listener.py         # Listen: starts Paradox, orders the sound and plays it
+|   |-- paradox_guide.py    # Listen: the step-by-step guide for setting Paradox up
+|   |-- speaker_menus.py    # Listen: voice, mix and speed menus
 |   |-- reader_window.py    # Built-in reader: loads a chapter's page and shows its text, chapter number box, loads the next chapter ahead
 |   |-- reader_script.js    # Runs in the site's page and copies the chapter's text out of it
 |   `-- reader_text.qml     # Draws the text, with smooth scrolling
@@ -329,9 +332,10 @@ Library-of-Yore/
 |   |-- exporting.py        # Excel, CSV, JSON and XML export
 |   |-- updates.py          # GitHub "new version available" check
 |   |-- reading.py          # Chapter links (built, or asked from the site) and saved positions for the reader
+|   |-- listening.py        # Listen: turns a chapter into what is said, and by whom
 |   `-- adblock.py          # Optional ad blocking for the reader (EasyList)
 |
-|-- tests/                  # pytest suite: python -m pytest tests
+|-- tests/                  # pytest suite: python -m pytest tests. Each file is named after what it tests
 `-- tools/
     |-- capture_mangafire.py # Saves a real MangaFire page as a test fixture and shows what the scraper extracts
     `-- check_version.py    # Fails if the version differs between config.py, manifest, installer, docs
@@ -402,7 +406,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full details.
 
 Thanks to everyone who has helped build Library of Yore:
 
-- [@Musstavo](https://github.com/Musstavo): Linux support ([#11](https://github.com/NurAbir/Library-of-Yore/pull/11)) and the option to quit when the window is closed ([#13](https://github.com/NurAbir/Library-of-Yore/pull/13)), both in 2.5.0; the built-in reader ([#15](https://github.com/NurAbir/Library-of-Yore/pull/15)) in 3.0.0
+- [@Musstavo](https://github.com/Musstavo): Linux support ([#11](https://github.com/NurAbir/Library-of-Yore/pull/11)) and the option to quit when the window is closed ([#13](https://github.com/NurAbir/Library-of-Yore/pull/13)), both in 2.5.0; the built-in reader ([#15](https://github.com/NurAbir/Library-of-Yore/pull/15)) in 3.0.0; **Listen**, which reads chapters out loud ([#17](https://github.com/NurAbir/Library-of-Yore/pull/17)), in 3.2.0
 
 ---
 

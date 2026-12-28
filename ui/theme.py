@@ -176,6 +176,11 @@ _BUTTONS = f"""
     QPushButton#primaryButton:hover, QPushButton#saveButton:hover {{ background-color: {ACCENT_HOVER}; }}
     QPushButton#primaryButton:pressed, QPushButton#saveButton:pressed {{ background-color: {ACCENT_PRESSED}; }}
 
+    QPushButton#primaryButton:disabled, QPushButton#saveButton:disabled {{
+        background-color: {BG_SURFACE_3};
+        color: {TEXT_MUTED};
+    }}
+
     QPushButton#dangerButton {{ color: {DANGER}; }}
     QPushButton#dangerButton:hover {{ background-color: {DANGER}22; border-color: {DANGER}; }}
 """
@@ -271,6 +276,7 @@ def main_window_stylesheet() -> str:
         QMenu {{ background-color: {BG_SURFACE_2}; color: {TEXT_PRIMARY}; border: 1px solid {BORDER_STRONG}; border-radius: {RADIUS_SM}px; padding: 4px; }}
         QMenu::item {{ padding: 6px 20px; border-radius: {RADIUS_SM}px; }}
         QMenu::item:selected {{ background-color: {rgba(ACCENT, "22")}; color: {ACCENT}; }}
+        QMenu::item:disabled {{ color: {TEXT_MUTED}; background: transparent; }}
         QMenu::separator {{ height: 1px; background: {BORDER}; margin: 4px 8px; }}
         QStatusBar {{ background-color: {BG_SURFACE}; color: {TEXT_MUTED}; border-top: 1px solid {BORDER}; }}
         QSplitter::handle {{ background-color: {BORDER}; }}

@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6.x: https://jrsoftware.org/isdl.php
 
 #define MyAppName     "Library of Yore"
-#define MyAppVersion  "3.1.0"
+#define MyAppVersion  "3.2.0"
 #define MyAppPublisher "LibraryOfYore"
 #define MyAppExeName  "LibraryOfYore.exe"
 
@@ -98,7 +98,11 @@ Name: "{group}\{#MyAppName}";     Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Started through Explorer, not by Setup itself. Setup protects itself with
+; Windows' RedirectionGuard, and every program it starts gets that too: the app,
+; and then Paradox's setup, which couldn't open the Python that uv installed
+; (os error 448).
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function InitializeSetup(): Boolean;

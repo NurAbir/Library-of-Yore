@@ -48,6 +48,7 @@ COMMON_HIDDEN_IMPORTS = [
     "ui.reader_window",
     "ui.listener",
     "ui.speaker_menus",
+    "ui.paradox_guide",
     "ui.import_dialog",
     "database.connection",
     "database.models",

@@ -6,7 +6,7 @@ from pathlib import Path
 
 APP_NAME = "LibraryOfYore"
 DISPLAY_NAME = "Library of Yore"
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.2.0"
 
 # Paths
 
@@ -121,7 +121,7 @@ def load_config():
         "listen_thoughts_mix": "",
         "listen_thoughts_mix_amount": "Some",
         "listen_thoughts_speed": 0,
-        "listen_continue": True,
+        "listen_continue": False,
     }
     if CONFIG_FILE.exists():
         try:

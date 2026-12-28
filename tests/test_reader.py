@@ -491,10 +491,11 @@ def listening_ahead(ahead):
     ahead.calls = calls
     ahead.listening = True
     ahead.continue_action = types.SimpleNamespace(isChecked=lambda: True)
+    ahead.pause_action = types.SimpleNamespace(isChecked=lambda: False)
     ahead.listener = types.SimpleNamespace(
         active=False,
         clear=lambda: calls.append("clear"),
-        start=lambda script, block: calls.append(("start", script, block)),
+        start=lambda script, block, paused: calls.append(("start", script, block)),
         prepare=lambda script: calls.append(("prepare", script)))
     ahead._stop_listening = lambda message="": calls.append(("stop", message))
     for name in ("_read_chapter", "_chapter_read", "go_next", "_open_neighbour"):

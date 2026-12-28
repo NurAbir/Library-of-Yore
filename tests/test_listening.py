@@ -4,6 +4,7 @@ import io
 import json
 import sys
 import threading
+import types
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -382,3 +383,116 @@ def test_another_program_on_the_port_is_explained(listener):
     assert wait_until(listener, lambda: listener.problems)
     assert "Another program" in listener.problems[0]
     assert not listener.active
+
+
+# Pausing, lost sound and closing
+
+@pytest.fixture
+def silent_listener():
+    pytest.importorskip("PyQt6.QtMultimedia", exc_type=ImportError)
+    from PyQt6.QtWidgets import QApplication
+    from ui.listener import Listener
+    app = QApplication.instance() or QApplication([])
+    silent_listener = Listener(1, ("af_heart", 1.0))
+    silent_listener.app = app
+    silent_listener.said_all = []
+    silent_listener.status.connect(silent_listener.said_all.append)
+    silent_listener._order_clips = lambda: None
+    yield silent_listener
+    silent_listener.active = False
+    silent_listener.process = None
+
+
+def test_paused_stays_paused_in_the_next_chapter(silent_listener):
+    silent_listener.ready = True
+    silent_listener.start([(0, "one", listening.NARRATOR)], None, True)
+    assert silent_listener.paused and silent_listener.said_all == ["Paused"]
+    silent_listener.set_paused(False)
+    assert not silent_listener.paused and "Reading" in silent_listener.said_all
+
+
+def test_lost_sound_starts_the_paragraph_again(silent_listener):
+    from PyQt6.QtMultimedia import QAudio
+    problems = []
+    silent_listener.failed.connect(problems.append)
+    sink = types.SimpleNamespace(error=lambda: QAudio.Error.IOError, reset=lambda: None, deleteLater=lambda: None)
+    silent_listener.ready = silent_listener.active = True
+    silent_listener.script = [(0, "one", listening.NARRATOR), (1, "two", listening.NARRATOR)]
+    silent_listener.place, silent_listener.next_place, silent_listener.block, silent_listener.sink = 1, 2, 1, sink
+    silent_listener._feed()
+    assert silent_listener.sink is None and silent_listener.next_place == 1 and silent_listener.active and not problems
+    silent_listener.sink = sink                         # and again before anything was heard
+    silent_listener._feed()
+    assert problems and not silent_listener.active
+
+
+@pytest.mark.parametrize("platform, calls", [("win32", ["kill"]), ("linux", ["terminate"])])
+def test_closing_does_not_wait_for_windows(silent_listener, monkeypatch, platform, calls):
+    from ui import listener as module
+    done = []
+    silent_listener.process = types.SimpleNamespace(
+        finished=types.SimpleNamespace(disconnect=lambda slot: None),
+        errorOccurred=types.SimpleNamespace(disconnect=lambda slot: None), kill=lambda: done.append("kill"),
+        terminate=lambda: done.append("terminate"), waitForFinished=lambda ms: True)
+    monkeypatch.setattr(module, "sys", types.SimpleNamespace(platform=platform))
+    silent_listener.close()
+    assert done == calls and silent_listener.process is None
+
+
+def test_continue_is_off_until_chosen():
+    from config import load_config
+    assert load_config()["listen_continue"] is False
+
+
+# When Paradox stops
+
+@pytest.mark.parametrize("log, advice, last", [
+    ("error: uv trampoline failed to spawn Python child process\n  Caused by: entity not found (os error 2)\n",
+     "press Repair", "Caused by: entity not found (os error 2)"),
+    ("  Caused by: The path cannot be traversed because it contains an untrusted mount point. (os error 448)\n",
+     "open Library of Yore again", "os error 448"),
+    ("No Python at '\"C:\\\\Python312\\\\python.exe'", "press Repair", "No Python at"),
+    ("Traceback (most recent call last):\nModuleNotFoundError: No module named 'numpy'\n", "run its setup again", "'numpy'"),
+    ("======\n[error] Could not listen on port 8756: in use\nthen set the same port\n\n", "its port", "same port"),
+    ("====\nSomething new\n====\n", None, "Something new"),
+])
+def test_the_message_says_why_paradox_stopped(log, advice, last):
+    reason = listening.stop_reason(log)
+    assert last in reason and (advice in reason if advice else reason.startswith("Its last message: "))
+
+
+def test_an_empty_log_gives_no_reason():
+    assert listening.stop_reason("") == listening.stop_reason("\n  ====\n") == ""
+
+
+def test_a_paradox_that_cannot_run(silent_listener, tmp_path, monkeypatch):
+    """The whole way: a broken Python that writes a message and ends."""
+    from PyQt6.QtTest import QTest
+    from ui import listener as module
+    if sys.platform == "win32":
+        pytest.skip("needs a shell script as Python")
+    python = tmp_path / ".venv" / "bin" / "python"
+    for file in (python, tmp_path / "server" / "server.py"):
+        file.parent.mkdir(parents=True)
+        file.write_text("#!/bin/sh\necho 'error: uv trampoline failed to spawn Python child process'\nexit 1\n",
+                        encoding="utf-8")
+    python.chmod(0o755)
+    monkeypatch.setattr(module, "LOGS_DIR", tmp_path)
+    problems = []
+    silent_listener.failed.connect(problems.append)
+    silent_listener.folder = tmp_path
+    silent_listener.start([(0, "one", listening.NARRATOR)])
+    for _ in range(200):
+        if problems:
+            break
+        QTest.qWait(20)
+    assert len(problems) == 1 and problems[0].startswith("Paradox stopped.") and "Repair" in problems[0]
+    assert silent_listener.process is None
+    # A file that isn't a program at all
+    python.write_bytes(b"\x00")
+    silent_listener.start([(0, "one", listening.NARRATOR)])
+    for _ in range(200):
+        if len(problems) == 2:
+            break
+        QTest.qWait(20)
+    assert "couldn't be started" in problems[1] or "Paradox stopped" in problems[1]

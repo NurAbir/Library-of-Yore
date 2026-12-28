@@ -5,8 +5,10 @@ turns text into speech. The reader sends it one paragraph at a time.
 Pure Python, no Qt.
 """
 import html
+import os
 import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -20,6 +22,18 @@ DEFAULT_MIX_AMOUNT = "Some"
 NARRATOR = "narrator"
 DIALOGUE = "dialogue"
 THOUGHTS = "thoughts"
+# How far Paradox's setup is
+MISSING = "missing"          # no Paradox found
+NEEDS_SETUP = "needs setup"
+BROKEN = "broken"            # set up with a Python that is gone
+READY = "ready"
+# What setup.ps1 does, for systems it doesn't run on
+LINUX_SETUP = (
+    "python3.12 -m venv --clear .venv",
+    ".venv/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu",
+    ".venv/bin/pip install -r Kokoro-TTS/requirements.txt",
+    ".venv/bin/python Kokoro-TTS/download_models.py",
+)
 HEADING = -1   # stands for the chapter title in a list of block numbers
 
 # Speech between quotation marks. Without a closing mark it goes on to the end,
@@ -219,6 +233,31 @@ def mixed_voice(voice: str, other: str, amount: str) -> str:
     return ",".join(names)
 
 
+def stop_reason(log: str) -> str:
+    """Why Paradox stopped, from what it wrote before. "" if it wrote nothing."""
+    lines = []
+    for line in log.splitlines():
+        line = line.strip()
+        if line and set(line) - set("=-~^"):
+            lines.append(line)
+    if not lines:
+        return ""
+    if "untrusted mount point" in log or "os error 448" in log:
+        advice = "Windows blocked its Python. Choose File, Exit, open Library of Yore again and try once more."
+    elif any(sign in log for sign in ("No Python at", "did not find executable", "failed to spawn Python")):
+        advice = "The Python it was set up with is gone. Open the setup guide and press Repair."
+    elif "No module named" in log or "Kokoro engine not found" in log:
+        advice = "It isn't set up completely. Open the setup guide and run its setup again."
+    elif "Could not listen on port" in log:
+        advice = "Another program uses its port, maybe a Paradox that's still running. Close that one and try again."
+    else:
+        advice = ""
+    last = lines[-1]
+    if len(last) > 300:
+        last = last[:300] + "\u2026"
+    return (advice + "\n\n" if advice else "") + "Its last message: " + last
+
+
 def server_command(folder: Path) -> Optional[List[str]]:
     """The command that starts Paradox's server, or None if this folder isn't
     a Paradox that has been set up."""
@@ -233,13 +272,135 @@ def server_command(folder: Path) -> Optional[List[str]]:
     return None
 
 
-def find_paradox(chosen: str = "") -> Optional[Path]:
-    """The Paradox folder: the one you chose, else a few usual places."""
+def paradox_in(folder: Path) -> Optional[Path]:
+    """The Paradox in this folder. "Extract All" makes a folder in a folder,
+    so one level deeper counts too."""
+    try:
+        if (folder / "server" / "server.py").is_file():
+            return folder
+        for inside in sorted(folder.iterdir()):
+            if (inside / "server" / "server.py").is_file() and (inside / "Kokoro-TTS").is_dir():
+                return inside
+    except OSError:
+        pass
+    return None
+
+
+def setup_state(folder: Optional[Path]) -> str:
+    """How far Paradox's setup is, from the files it leaves."""
+    if folder is None or paradox_in(folder) != folder:
+        return MISSING
+    if server_command(folder) is None:
+        return NEEDS_SETUP
+    if is_broken(folder):
+        return BROKEN
+    venv = folder / ".venv"
+    packages = [venv / "Lib" / "site-packages", *venv.glob("lib/python*/site-packages")]
+    if not any((place / "kokoro").is_dir() for place in packages):
+        return NEEDS_SETUP
+    if os.environ.get("KOKORO_MODELS_DIR") or os.environ.get("KOKORO_MODEL_DIR"):
+        return READY         # the voices are kept somewhere else
+    model = folder / "models" / "Kokoro-82M"
+    if any(model.glob("kokoro-*.pth")) and (model / "voices" / f"{DEFAULT_VOICE}.pt").is_file():
+        return READY
+    return NEEDS_SETUP
+
+
+def is_broken(folder: Path) -> bool:
+    """True if the Python that .venv was made from isn't there any more."""
+    try:
+        text = (folder / ".venv" / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    home = re.search(r"^home\s*=\s*(.+)$", text, re.MULTILINE)
+    if home is None:
+        return False
+    folder_of_python = Path(home.group(1).strip())
+    if sys.platform == "win32":
+        return not (folder_of_python / "python.exe").is_file()
+    return not folder_of_python.is_dir()
+
+
+def links_are_blocked() -> bool:
+    """True if Windows keeps this app from following folder links (its
+    RedirectionGuard). An app started by an installer gets that from it, and so
+    does every program it starts. uv's Python 3.12 is behind such a link."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    redirection_trust = 16
+    flags = wintypes.DWORD(0)
+    try:
+        ask = ctypes.WinDLL("kernel32").GetProcessMitigationPolicy
+        ask.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t]
+        ask.restype = wintypes.BOOL
+        this_process = wintypes.HANDLE(-1)
+        known = ask(this_process, redirection_trust, ctypes.byref(flags), ctypes.sizeof(flags))
+    except (AttributeError, OSError):
+        return False             # an older Windows, without this protection
+    return bool(known) and bool(flags.value & 1)
+
+
+def setup_command(is_broken_one: bool, no_gpu: bool) -> str:
+    """The Windows command for Paradox's setup, to run in its folder. Setup
+    keeps an existing .venv, so a broken one is removed first."""
+    command = "call setup.bat"
+    if no_gpu:
+        command += " -Cpu"
+    if is_broken_one:
+        command = "rmdir /s /q .venv & " + command
+    return f'cmd /c "{command}"'
+
+
+def python_folder() -> Optional[Path]:
+    """Where Python 3.12 is installed, if it is."""
+    if sys.platform != "win32":
+        import shutil
+        python = shutil.which("python3.12")
+        return Path(python).parent if python else None
+    import winreg
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            folder = Path(winreg.QueryValue(root, r"Software\Python\PythonCore\3.12\InstallPath"))
+        except OSError:
+            continue
+        if (folder / "python.exe").is_file():
+            return folder
+    return None
+
+
+@contextmanager
+def own_libraries():
+    """On Windows the packed app looks for libraries in its own folder first,
+    and programs it starts inherit that. Paradox has to find its own."""
+    folder = getattr(sys, "_MEIPASS", None)
+    if sys.platform != "win32" or folder is None:
+        yield
+        return
+    import ctypes
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
+    try:
+        yield
+    finally:
+        ctypes.windll.kernel32.SetDllDirectoryW(folder)
+
+
+def find_paradox(chosen: str = "", any_state: bool = False) -> Optional[Path]:
+    """The Paradox folder: the one you chose, else a few usual places.
+    any_state: also one whose setup hasn't run yet."""
     home = Path.home()
-    places = [home / "Paradox", home / "paradox", home / "Desktop" / "Paradox", home / "Documents" / "Paradox"]
+    places = []
+    for parent in (home, home / "Desktop", home / "Documents", home / "Downloads"):
+        # GitHub's ZIP unpacks to "Paradox-main"
+        for name in ("Paradox", "paradox", "Paradox-main"):
+            places.append(parent / name)
     if chosen:
         places.insert(0, Path(chosen))
-    for place in places:
-        if server_command(place) is not None:
-            return place
-    return None
+    found = [folder for folder in map(paradox_in, places) if folder is not None]
+    if any_state and chosen and found and paradox_in(Path(chosen)) == found[0]:
+        return found[0]          # you said which one
+    for folder in found:
+        if server_command(folder) is not None:
+            return folder
+    return found[0] if any_state and found else None

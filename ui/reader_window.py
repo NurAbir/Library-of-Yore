@@ -18,7 +18,7 @@ import webbrowser
 from pathlib import Path
 
 from PyQt6.QtCore import Q_ARG, QEvent, QMetaObject, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QAction, QActionGroup, QColor, QFont, QFontInfo, QIcon, QKeySequence
+from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QFont, QFontInfo, QIcon, QKeySequence
 from PyQt6.QtQuick import QQuickView
 from PyQt6.QtWebEngineCore import (
     QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineUrlRequestInfo,
@@ -26,12 +26,13 @@ from PyQt6.QtWebEngineCore import (
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QFileDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSizePolicy, QStackedWidget, QToolBar,
+    QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSizePolicy, QStackedWidget, QToolBar,
     QToolButton, QWidget
 )
 
 from config import APP_DATA_DIR, get_asset_path, load_config, save_config
 from ui import theme
+from ui.paradox_guide import ParadoxGuide
 from ui.speaker_menus import SpeakerMenus
 from utils import adblock, listening, matching, reading
 from utils import chapters as ch
@@ -40,7 +41,6 @@ POSITIONS_FILE = APP_DATA_DIR / "reading_positions.json"
 ADBLOCK_FILE = APP_DATA_DIR / "adblock.dat"
 SCRIPT_FILE = Path(__file__).with_name("reader_script.js")
 TEXT_FILE = Path(__file__).with_name("reader_text.qml")
-PARADOX_PAGE = "https://github.com/NurAbir/Paradox"
 
 FONT_SIZES = (14, 36)
 WIDTHS = (480, 1400)
@@ -200,6 +200,7 @@ class ReaderWindow(QMainWindow):
         self._build_listen_bar(cfg)
         self.setStyleSheet(theme.main_window_stylesheet() + f"""
             QToolBar {{ background: {theme.BG_SURFACE}; border: none; padding: 4px; spacing: 4px; }}
+            #listenBar {{ border-top: 1px solid {theme.BORDER}; }}
             QToolButton {{ color: {theme.TEXT_PRIMARY}; padding: 5px 9px; border-radius: 5px; }}
             QToolButton:hover {{ background: {theme.BG_SURFACE_3}; }}
             QToolButton:checked {{ color: {theme.ACCENT}; background: {theme.BG_SURFACE_3}; }}
@@ -377,6 +378,7 @@ class ReaderWindow(QMainWindow):
     def _build_listen_bar(self, cfg: dict):
         """The controls at the bottom, shown while listening."""
         bar = QToolBar()
+        bar.setObjectName("listenBar")
         bar.setMovable(False)
         bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
         self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, bar)
@@ -400,14 +402,15 @@ class ReaderWindow(QMainWindow):
             menus.changed.connect(self._use_readers)
         bar.addSeparator()
         self.continue_action = self._add_switch(
-            bar, "Continue to next chapter", bool(cfg.get("listen_continue", True)),
+            bar, "Continue to next chapter", bool(cfg.get("listen_continue")),
             self._set_continue,
             "Go on by itself when the chapter ends. This updates your progress")
         space = QWidget()
+        space.setStyleSheet("background: transparent;")   # else a dark box on the bar
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(space)
         self.listen_label = QLabel()
-        self.listen_label.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; padding: 0 8px;")
+        self.listen_label.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; background: transparent; padding: 0 8px;")
         bar.addWidget(self.listen_label)
         bar.hide()
         self.listen_bar = bar
@@ -994,7 +997,8 @@ class ReaderWindow(QMainWindow):
         if not self.script:
             self._stop_listening("There's no text to read here.")
             return
-        self.listener.start(self.script, block)
+        # Paused stays paused when you go to another chapter
+        self.listener.start(self.script, block, self.pause_action.isChecked())
         self._prepare_next()
 
     def _make_script(self, result: dict) -> list:
@@ -1039,31 +1043,24 @@ class ReaderWindow(QMainWindow):
 
     def _listening_failed(self, message: str):
         self._stop_listening()
-        QMessageBox.warning(self, "Can't Read Out Loud", message)
+        box = QMessageBox(QMessageBox.Icon.Warning, "Can't Read Out Loud", message, parent=self)
+        box.addButton(QMessageBox.StandardButton.Ok)
+        log = self.listener.log
+        show = guide = None
+        if log is not None:      # Paradox was started by this app
+            box.setInformativeText(f"Paradox's folder: {self.listener.folder}")
+            show = box.addButton("Open Log", QMessageBox.ButtonRole.ActionRole)
+            guide = box.addButton("Setup Guide\u2026", QMessageBox.ButtonRole.ActionRole)
+        box.exec()
+        if show is not None and box.clickedButton() is show:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(log)))
+        elif guide is not None and box.clickedButton() is guide:
+            self._ask_for_paradox()
 
     def _ask_for_paradox(self):
+        """Paradox is missing or not set up: help with that."""
         self._stop_listening()
-        box = QMessageBox(self)
-        box.setWindowTitle("Paradox Not Found")
-        box.setText("Reading out loud needs Paradox, a separate program with the voices.")
-        box.setInformativeText("If it's already set up, choose its folder. Otherwise you can download it from its page.")
-        choose = box.addButton("Choose Folder\u2026", QMessageBox.ButtonRole.AcceptRole)
-        web = box.addButton("Download Paradox", QMessageBox.ButtonRole.HelpRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
-        if box.clickedButton() is web:
-            webbrowser.open(PARADOX_PAGE)
-        elif box.clickedButton() is choose:
-            folder = QFileDialog.getExistingDirectory(self, "Paradox Folder")
-            if not folder:
-                return
-            if listening.server_command(Path(folder)) is None:
-                QMessageBox.warning(
-                    self, "Paradox Not Found",
-                    "This folder has no Paradox that's ready to use. It needs server/server.py "
-                    "and the .venv folder that Paradox's setup makes.")
-                return
-            _save_setting("paradox_folder", folder)
+        if ParadoxGuide(self).exec():
             self.listen_action.setChecked(True)
 
     def _set_paused(self, paused: bool):

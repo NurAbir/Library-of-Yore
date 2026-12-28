@@ -1,6 +1,6 @@
 # Library of Yore — User Manual
 
-**Version 3.1.0**
+**Version 3.2.0**
 
 A complete guide to installing, using, and troubleshooting Library of Yore, your personal desktop tracker for web novels and manga.
 
@@ -316,22 +316,30 @@ Click **Read** on a novel's card to open the chapter you're on. The reader is pa
 
 On Novelfire, NovelPhoenix and FreeWebNovel the reader opens any chapter at once. On Wuxiaworld, Flame Comics, MVLEMPYR and NovelHall it first asks the site for the chapter's link, which takes a few seconds. If the site doesn't give one, the reader opens the novel's page: pick your chapter there, and the reader continues from it next time. Manga aren't supported.
 
-The next chapter is loaded in the background while you read, so **Next** opens it at once. This doesn't change your progress until you go there.
-
 ### Listening to a Chapter
 
-**Listen** in the reader reads the chapter out loud. The voices come from [Paradox](https://github.com/NurAbir/Paradox), a separate free program that runs on your own computer, so install that first. The app looks for it in `Paradox` in your home, Desktop or Documents folder and asks if it isn't there.
+**Listen** in the reader reads the chapter out loud. The voices come from [Paradox](https://github.com/NurAbir/Paradox), a separate free program that runs on your own computer, so install that first. Press **Listen** without it, or **Help -> Set Up Listen…**, and a guide helps you set it up:
+
+1. **Install Python 3.12.** The button opens the right page. Tick **Add python.exe to PATH** in the installer.
+2. **Download Paradox** and unpack the ZIP file. The folder can be anywhere, also on another drive.
+3. **Choose Folder…** shows the app where it is.
+4. **Run Setup** opens a black window that downloads the voices. Wait for "Setup complete". It needs at least 3 GB of free space. On a PC without an NVIDIA graphics card, tick the box above the button for a much smaller download.
+
+Each step gets a green check mark when it's done, and then **Start Listening** works. Setup is needed only once.
 
 - Reading starts with the first paragraph on the screen. **Click a paragraph** to read from there.
 - The paragraph being read is marked, and the page follows it. Scroll away and it stops following until the marked paragraph is on the screen again.
-- **Pause** (`Ctrl+P`) and **Stop** are at the bottom of the window, with the voices.
+- **Pause** (`Ctrl+P`) and **Stop** are at the bottom of the window, with the voices. Paused stays paused when you go to another chapter.
 - **Narrator**, **Dialogue** and **Thoughts** each have their own **Voice**, **Mix** and **Speed** (0.5× to 2×). Dialogue is what stands between "double quotes" and thoughts between 'single quotes'. Both are read like the rest until you choose something else for them. A quoted name or single word stays with the narrator.
 - Some novels put normal speech in single quotes. Choose the same voice for both there.
 - **Mix** blends a second voice into the first. For example, the voice **Nicole** with some **Heart** in it is still soft, but easier to understand.
-- **Continue to next chapter** goes on by itself when a chapter ends. This updates your progress, so turn it off if you listen to fall asleep.
+- **Continue to next chapter** goes on by itself when a chapter ends. It's off until you turn it on, because it updates your progress, also while you're asleep.
+- If the sound output disappears, for example when you unplug your headphones, the paragraph starts again on the one your computer uses then.
 - The first start takes a little while because the voice model has to load. The app stops Paradox again when you close the reader, unless you started it yourself.
 
-If it doesn't start, look at `logs/paradox.log` in the app's data folder.
+**If it doesn't start,** the message says why. **Open Log** shows everything Paradox wrote, and **Setup Guide…** opens the guide. Most often the setup didn't finish: run it again there. If the Python that Paradox was set up with has been removed or replaced, the button says **Repair**: it sets Paradox up again and keeps your voices.
+
+**"The path cannot be traversed because it contains an untrusted mount point (os error 448)":** Windows blocks the Python that `uv` installed when an installer started the app. Choose **File -> Exit**, open Library of Yore from the Start menu and run the setup again. The installer of 3.2.0 doesn't cause this any more.
 
 ---
 
@@ -551,6 +559,7 @@ Click **Import** in the toolbar (or **File -> Import Library…**, `Ctrl+I`) and
 |------|---------------------|--------------|
 | JSON, CSV or XML exported by Library of Yore | **Export**, above | Everything |
 | NovelPhoenix library export (JSON, CSV or XML) | Your NovelPhoenix library page | Titles and your reading status (Reading, Plan to Read, ...). No links |
+| MVLEMPYR library export (JSON) | **Export** on your MVLEMPYR library page | Titles, links, covers and your status. If you marked chapters there, the highest one you marked in a novel becomes your current chapter |
 | MangaFire export: CSV | MangaFire's export | Titles, your status (folder) and the chapter you're on. No MangaFire links. **The best of MangaFire's three files** |
 | MangaFire export: XML (MyAnimeList format) | MangaFire's export, or MyAnimeList itself | Titles, status, chapter, score. Only series that have a MyAnimeList entry, so it can hold fewer than the CSV |
 | MangaFire export: TXT | MangaFire's export | Titles and status only |
@@ -567,7 +576,7 @@ A Novelfire export (if Novelfire offers one) has the same format as NovelPhoenix
 | Already in library; progress X -> Y | The same series, and the file has you further along | Yes (updates your chapter; never moves it back) |
 | Already in library / Listed twice in this file | Nothing to do | Can't be ticked |
 
-Statuses are translated: Reading -> Ongoing, Plan to Read -> Planned, On-Hold -> Hiatus, Dropped, Completed. "Unknown" becomes Ongoing until the next refresh fills in what the site says. NovelPhoenix's "favorite" flag isn't imported.
+Statuses are translated: Reading -> Ongoing, Plan to Read and To Read -> Planned, On-Hold -> Hiatus, Dropped, Completed. "Unknown", and MVLEMPYR's "Favorite", become Ongoing until the next refresh fills in what the site says. NovelPhoenix's "favorite" flag isn't imported.
 
 **Files without links** (NovelPhoenix, MangaFire): pick the site to look the titles up on (the preview suggests one). After you click **Import**:
 
@@ -638,7 +647,7 @@ Open this file in any text editor to edit manually.
 | `listen_voice`, `listen_mix`, `listen_mix_amount`, `listen_speed` | `af_heart`, (empty), `Some`, `1.0` | The narrator's voice, what is mixed into it, and its speed |
 | `listen_dialogue`, `listen_dialogue_mix`, `listen_dialogue_mix_amount`, `listen_dialogue_speed` | (empty), (empty), `Some`, `0` | The same for the dialogue. Empty and `0` mean like the narrator |
 | `listen_thoughts`, `listen_thoughts_mix`, `listen_thoughts_mix_amount`, `listen_thoughts_speed` | (empty), (empty), `Some`, `0` | The same for thoughts |
-| `listen_continue` | `true` | Go on to the next chapter when one ends |
+| `listen_continue` | `false` | Go on to the next chapter when one ends |
 | `check_for_updates` | `true` | Check GitHub for a new version once a day. **Help -> Check for Updates Automatically** switches it |
 | `last_update_check` | (empty) | When the last automatic check ran |
 | `skipped_version` | (empty) | A version you chose **Skip This Version** for; it isn't offered again (a manual check still shows it) |
@@ -938,7 +947,7 @@ On the first launch the app asks. You can also turn it on or off at any time fro
 From the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page on GitHub. Download `Library.of.Yore.Browser.Extension.zip` from the latest release and follow the instructions in [Section 10](#10-browser-extension).
 
 **Q: Can I bring in my library from NovelPhoenix or MangaFire?**
-Yes. Export it on the site, then **Import** it here; see [Section 13](#13-importing--exporting-your-library). Wuxiaworld and FreeWebNovel have no export to import.
+Yes, from NovelPhoenix, MVLEMPYR and MangaFire. Export it on the site, then **Import** it here; see [Section 13](#13-importing--exporting-your-library). Wuxiaworld and FreeWebNovel have no export to import.
 
 **Q: Will the app tell me about new versions?**
 Yes, once a day it checks GitHub and offers the download page. Turn it off under **Help -> Check for Updates Automatically**.
@@ -961,8 +970,8 @@ Make sure you replaced `scrapers/novelfire.py` with the v1.3.0 version and rebui
 
 **Happy Reading!**
 
-*Library of Yore v3.1.0*
+*Library of Yore v3.2.0*
 
-The built-in reader, Linux support and the **Keep Running in Tray When Closed** option were contributed by [@Musstavo](https://github.com/Musstavo).
+The built-in reader, **Listen**, Linux support and the **Keep Running in Tray When Closed** option were contributed by [@Musstavo](https://github.com/Musstavo).
 
 </div>

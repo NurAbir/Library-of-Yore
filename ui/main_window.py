@@ -315,6 +315,7 @@ class MainWindow(QMainWindow):
         self.auto_update_action.toggled.connect(self._set_auto_update)
         help_menu.addAction(self.auto_update_action)
         help_menu.addSeparator()
+        help_menu.addAction("Set Up Listen\u2026", self._show_listen_guide)
         help_menu.addAction("About", self._show_about)
 
         # Central widget with splitter
@@ -615,6 +616,10 @@ class MainWindow(QMainWindow):
     def _open_url(self, url: str):
         if url:
             webbrowser.open(url)
+
+    def _show_listen_guide(self):
+        from ui.paradox_guide import ParadoxGuide
+        ParadoxGuide(self, can_listen=False).exec()
 
     def _open_reader(self, novel_id: str):
         """Open a novel in the built-in reader."""
