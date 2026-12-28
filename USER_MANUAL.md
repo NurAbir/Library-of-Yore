@@ -16,6 +16,8 @@ A complete guide to installing, using, and troubleshooting Library of Yore, your
 6. [The Main Library](#6-the-main-library)
 7. [Editing a Novel](#7-editing-a-novel)
 8. [Tracking Reading Progress](#8-tracking-reading-progress)
+   - [Reading in the App](#reading-in-the-app)
+   - [Listening to a Chapter](#listening-to-a-chapter)
 9. [Auto-Refresh](#9-auto-refresh)
 10. [Browser Extension](#10-browser-extension)
 11. [System Tray & Background Mode](#11-system-tray--background-mode)
@@ -34,14 +36,15 @@ A complete guide to installing, using, and troubleshooting Library of Yore, your
 
 | Component | Minimum |
 |-----------|---------|
-| **OS** | Windows 10 or Windows 11 (64-bit) |
+| **OS** | Windows 10 or Windows 11 (64-bit), or Linux [from source](README.md#linux) |
 | **RAM** | 4 GB (8 GB recommended) |
 | **Storage** | 1 GB for the app + space for cover images |
 | **Internet** | Required for scraping metadata and downloading covers |
 | **Database** | None — your library is stored locally in a JSON file, no separate install |
 | **Browser** | Chrome, Edge, Brave, or Firefox (for the browser extension) |
+| **For Listen (optional)** | [Paradox](https://github.com/NurAbir/Paradox) with Python 3.12, and at least 3 GB more storage. An NVIDIA graphics card isn't needed |
 
-Python is **not** required to run the portable `.exe` or the installer build.
+Python is **not** required to run the portable `.exe` or the installer build. Only Paradox, the separate program that makes the voices for **Listen**, needs it.
 
 ---
 
@@ -58,6 +61,10 @@ Library of Yore stores your entire library locally on your machine — no databa
 |-- backups\             <- one dated snapshot per day, newest 7 kept (since 2.0.2)
 |-- covers\              <- one cover image file per novel
 |-- config.json          <- app settings (see Section 14)
+|-- reading_positions.json <- where you stopped in each novel in the reader
+|-- reader\              <- the reader's own cookies and site data
+|-- adblock.dat          <- the ad filter list, only after you turn Block ads on
+|-- logs\                <- paradox.log (Listen) and MangaFire's last page, for finding problems
 `-- exports\             <- Excel exports land here by default
 ```
 
@@ -77,14 +84,14 @@ The portable version is a **single `.exe` file** — no installer, no admin righ
 2. Place it anywhere (Desktop, a USB drive, a folder of your choice)
 3. Double-click to run
 
-> **Start-up note:** The portable exe is about 250 MB, because the built-in reader is included, and it unpacks itself every time you open it. That takes a few seconds or more, depending on your disk. The installed version (Option B) starts faster.
+> **Start-up note:** The portable exe is about 260 MB, because the built-in reader is included, and it unpacks itself every time you open it. That takes a few seconds or more, depending on your disk. The installed version (Option B) starts faster.
 
 If the app crashes silently on startup, look for a file called `crash_log.txt` in the same folder as the `.exe`. It contains the full error message.
 
 ### Option B — Windows Installer
 
 1. Download `LibraryOfYore_Setup.exe` from the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page
-2. Double-click and follow the wizard
+2. Double-click and follow the wizard. It needs no administrator rights unless you choose to install for all users
 3. Launch from the Start Menu or the optional Desktop shortcut
 
 ---
@@ -242,9 +249,10 @@ Each novel card shows:
 | Action | How |
 |--------|-----|
 | Open full details / edit | Left-click the card |
-| Mark the next chapter read | Click the **+1** button on the card (hover it to see which chapter it will record). It's greyed out when you're already at the site's latest chapter |
-| Open source URL in browser | Click the **Link** button |
-| Edit or Delete | Right-click for context menu |
+| Read the chapter you're on in the app | Click **Read** (novels with a link only), see [Reading in the App](#reading-in-the-app) |
+| Mark the next chapter read | Click the **+1 Chapter** button on the card (hover it to see which chapter it will record). It's greyed out when you're already at the site's latest chapter |
+| Open source URL in browser | Click the **URL** button |
+| Read, Edit, Open Source URL or Delete | Right-click for context menu |
 
 ---
 
@@ -286,7 +294,7 @@ To delete a novel: right-click its card -> **Delete**. This also removes its cov
 |-----------|---------|
 | Progress bar | With a chapter list: chapters read / chapters the site lists (so gaps, chapter 0 and decimals count correctly). Without one: current / latest |
 | Chapters behind | How many chapters are left (card tooltip, Excel export) |
-| Locked | How many of the chapters left are locked/paid on the site (Flame Comics); they still count as "behind" |
+| Locked | How many of the chapters left are locked/paid on the site (Flame Comics and Wuxiaworld); they still count as "behind" |
 | Up to date | Nothing left to read: the chapter label turns green. Decimal chapters count exactly (7.1 of 7.2 is one behind, not up to date) |
 | Percentage | Exact completion %, shown in the browser extension popup and the Excel export |
 
@@ -320,7 +328,7 @@ On Novelfire, NovelPhoenix and FreeWebNovel the reader opens any chapter at once
 
 **Listen** in the reader reads the chapter out loud. The voices come from [Paradox](https://github.com/NurAbir/Paradox), a separate free program that runs on your own computer, so install that first. Press **Listen** without it, or **Help -> Set Up Listen…**, and a guide helps you set it up:
 
-1. **Install Python 3.12.** The button opens the right page. Tick **Add python.exe to PATH** in the installer.
+1. **Install Python 3.12.** The button opens the right page. Tick **Add python.exe to PATH** in the installer. If you have `uv`, you can skip this step, because it brings its own Python 3.12.
 2. **Download Paradox** and unpack the ZIP file. The folder can be anywhere, also on another drive.
 3. **Choose Folder…** shows the app where it is.
 4. **Run Setup** opens a black window that downloads the voices. Wait for "Setup complete". It needs at least 3 GB of free space. On a PC without an NVIDIA graphics card, tick the box above the button for a much smaller download.
@@ -739,7 +747,7 @@ python main.py
 3. Register it in `scrapers/__init__.py` -> `get_scraper_for_url()`
 4. Add `scrapers.mysite` to `COMMON_HIDDEN_IMPORTS` in `build.py`. The batch files use that list too. A scraper missing from it still works when run from source but silently breaks in the built `.exe`
 5. Set `result.latest_chapter` as a chapter string (use `utils.chapters.parse_chapter`). If the site shows its full chapter list, also fill `result.chapter_list` (and `locked_list`) so progress follows the real list; see `scrapers/flamecomics.py`. For a manga site whose list can't be trusted, `scrapers/mangafire.py` shows the simpler approach (newest chapter only)
-6. If the site should also support the browser extension's live chapter tracking, add its domain to `Library of Yore Browser Extension/manifest.json` (content-script matches), a detector function in `content.js`, and the domain to `background.js`'s `novelHosts` list
+6. If the site should also support the browser extension's live chapter tracking, add its domain to `Library of Yore Browser Extension/manifest.json` (content-script matches), a detector function in `content.js`, and the domain to `SUPPORTED_HOSTS` in `background.js` and the site list in `popup.html`
 7. If the site has novels and the reader can't work out a chapter's link from its number, implement `chapter_links(url, chapter)` in the scraper and add the domain to `LOOKUP_SITES` in `utils/reading.py`
 
 ---
@@ -770,9 +778,9 @@ Since v2.0, Library of Yore checks `library.json` on every startup and repairs i
 
 1. **Wrong-encoding file** (the most common cause — usually a file saved by an early 2.0 build on Windows): re-decoded and repaired **in place**. Nothing is lost; you'll see a one-time message confirming this.
 2. **Genuinely unreadable main file, but the automatic backup is fine**: restored from `library.json.bak` (a snapshot taken before every save). A few very recent changes might be missing.
+3. **Neither the file nor the backup can be read**: set aside as `library.json.broken-<timestamp>` so the app can still start with an empty library. If you have an existing MongoDB library, use **File -> Import Existing MongoDB Library…** to bring your novels back (see [Section 4](#4-first-launch--import-wizard)).
 
 If you need to go back further than the last save (for example, to undo a change you regret), the `backups\` folder holds one dated copy of `library.json` per day for the last 7 days. Quit the app from the tray, copy the dated file over `library.json`, and relaunch.
-3. **Neither the file nor the backup can be read**: set aside as `library.json.broken-<timestamp>` so the app can still start with an empty library. If you have an existing MongoDB library, use **File -> Import Existing MongoDB Library…** to bring your novels back (see [Section 4](#4-first-launch--import-wizard)).
 
 If you ever see a message saying the file **couldn't** be moved or repaired automatically (rare — usually because something else has it locked, e.g. a cloud-sync tool actively writing to it):
 
@@ -789,13 +797,13 @@ If a cloud-sync tool (OneDrive, Dropbox, etc.) is set to sync `%LOCALAPPDATA%`, 
 - The check only looks at `localhost:27017` (or a custom URI saved in an old `config.json`) — make sure MongoDB is installed **and running** the first time you launch 2.0
 - The automatic check only runs once, before `library.json` exists. If you already have an (empty) local library, use **File -> Import Existing MongoDB Library…** instead
 
-### Extension Shows "Disconnected"
+### Extension Says "App not running"
 
-**Symptom:** The extension popup shows a red Disconnected status.
+**Symptom:** The extension popup shows a red dot and "App not running".
 
 - Library of Yore is not running. Launch it from your Start Menu, Desktop shortcut, or the startup folder.
 - Check the Windows system tray — the app may already be running hidden there. Click the tray icon to confirm.
-- If the app is running and the extension still shows disconnected, check Windows Firewall isn't blocking `localhost:7337`.
+- If the app is running and the extension still says so, check Windows Firewall isn't blocking `localhost:7337`.
 
 ### Card Not Updating from the Extension
 
@@ -872,6 +880,20 @@ The previous version is still running, usually hidden in the system tray, and on
 
 The title couldn't be matched exactly on the site. Open the entry with **Edit**, paste the series link, and click **Fetch Metadata**. The next refresh keeps it up to date from then on.
 
+### The Reader Shows the Site's Page Instead of the Text
+
+- The page may be asking you to confirm you're human. Do that in the reader, and the chapter's text appears afterwards
+- On the novel's own page there is no chapter text: click a chapter there
+- Check that **Reader mode** is on
+
+### Listen Doesn't Start
+
+- **A setup guide opens:** Paradox isn't installed or its setup isn't finished. Follow the steps; a green check mark shows what's done
+- **"Paradox stopped":** the message says why. Press **Setup Guide…** to run the setup again, or to **Repair** it if its Python is gone. If that doesn't help, press **Open Log** and send that text in an issue
+- **You moved Paradox's folder:** choose the new place with **Choose Folder…** in the guide. If it doesn't start from there, delete the `.venv` folder inside it and press **Run Setup**
+- **"untrusted mount point" (os error 448):** choose **File -> Exit**, open Library of Yore from the Start menu and run the setup again
+- **Its port is used by another program:** close that program, or change `paradox_port` in `config.json` (see [Section 14](#14-settings--configuration))
+
 ### Excel Export Fails
 
 - Make sure the target folder is writable (try Desktop or Documents)
@@ -904,6 +926,8 @@ Update to **v1.3.0** — earlier versions had Qt's `autoDefault` button behaviou
 | `Enter` (in Add/Edit dialog URL field) | Trigger Fetch Metadata |
 | `Ctrl + G` (in the reader) | Type a chapter number to go to |
 | `Alt + Left` / `Alt + Right` (in the reader) | Previous / next chapter |
+| `Ctrl + -` / `Ctrl + =` (in the reader) | Smaller / larger text |
+| `Ctrl + P` (in the reader) | Pause **Listen**, or go on |
 | `F11` (in the reader) | Full screen on or off; `Esc` leaves it too |
 
 ---
@@ -946,8 +970,20 @@ On the first launch the app asks. You can also turn it on or off at any time fro
 **Q: Where do I download the browser extension?**
 From the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page on GitHub. Download `Library.of.Yore.Browser.Extension.zip` from the latest release and follow the instructions in [Section 10](#10-browser-extension).
 
-**Q: Can I bring in my library from NovelPhoenix or MangaFire?**
-Yes, from NovelPhoenix, MVLEMPYR and MangaFire. Export it on the site, then **Import** it here; see [Section 13](#13-importing--exporting-your-library). Wuxiaworld and FreeWebNovel have no export to import.
+**Q: Can the app read chapters to me?**
+Yes. Open a novel with **Read** and press **Listen**. The voices come from Paradox, a separate free program that you set up once; **Help -> Set Up Listen…** takes you through it. See [Listening to a Chapter](#listening-to-a-chapter).
+
+**Q: Is the text sent anywhere when I use Listen?**
+No. Paradox runs on your own computer, and the app only talks to it there. You need the internet once to download it and its voices, and to load the chapters as usual.
+
+**Q: Do I need an NVIDIA graphics card for Listen?**
+No. Tick **This PC has no NVIDIA graphics card** in the setup guide. The download is much smaller then, and the voices are made by the processor, which is slower.
+
+**Q: Does Listen work with manga?**
+No. The reader opens novels only.
+
+**Q: Can I bring in my library from NovelPhoenix, MVLEMPYR or MangaFire?**
+Yes. Export it on the site, then **Import** it here; see [Section 13](#13-importing--exporting-your-library). Wuxiaworld and FreeWebNovel have no export to import.
 
 **Q: Will the app tell me about new versions?**
 Yes, once a day it checks GitHub and offers the download page. Turn it off under **Help -> Check for Updates Automatically**.

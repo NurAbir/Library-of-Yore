@@ -13,6 +13,7 @@ Thank you for your interest in contributing!
    - Expected vs actual behavior
    - Screenshots if applicable
    - Windows version and app version
+   - For **Listen**: the text of **Open Log** (`logs\paradox.log` in the app's data folder)
 
 ### Suggesting Features
 
@@ -35,7 +36,18 @@ Thank you for your interest in contributing!
 
 ### Versioning and Releases
 
-`config.APP_VERSION` is the source of truth; `python tools/check_version.py` (run by CI) fails if the extension manifest, `installer.iss`, the README badge, the manual or the changelog disagree. The app's update check reads GitHub's *latest* release, so tag releases `vX.Y.Z`, mark the newest one **Latest**, and attach `LibraryOfYore_Setup.exe` with exactly that name. On Windows, double-clicking `build_release.bat` makes every file for the release, with those names, in the `release\` folder.
+`config.APP_VERSION` is the source of truth; `python tools/check_version.py` (run by CI) fails if the extension manifest, `installer.iss`, the README badge, the manual or the changelog disagree. The app's update check reads GitHub's *latest* release, so tag releases `v.X.Y.Z` (such as `v.3.2.0`), mark the newest one **Latest**, and attach `LibraryOfYore.exe`, `LibraryOfYore_Setup.exe` and `Library.of.Yore.Browser.Extension.zip` with exactly these names. On Windows, double-clicking `build_release.bat` makes every file for the release, with those names, in the `release\` folder.
+
+### Listen and Paradox
+
+[Paradox](https://github.com/NurAbir/Paradox) is a separate program and isn't part of the app or its build. The app starts its server and asks it for sound over HTTP on this computer.
+
+- `utils/listening.py`: turns a chapter into what is said and by whom, finds Paradox and checks how far its setup is. No Qt, so it's easy to test
+- `ui/listener.py`: starts and stops the server, orders the sound and plays it
+- `ui/speaker_menus.py`: the voice, mix and speed menus
+- `ui/paradox_guide.py`: the setup guide
+
+The tests (`tests/test_listening.py`, `tests/test_paradox_setup.py`) use a small stand-in server and made-up folders, so you don't need Paradox to run them. Try a change with the real one before you open a pull request.
 
 ### Code Style
 
@@ -80,6 +92,10 @@ class MySiteScraper(BaseScraper):
 ## Development Setup
 
 See [README.md](README.md) for full setup instructions.
+
+## Contributors
+
+- [@Musstavo](https://github.com/Musstavo): Linux support, **Keep Running in Tray When Closed**, the built-in reader and **Listen**
 
 ## Questions?
 

@@ -20,7 +20,9 @@ Built with Python and PyQt6 — stored locally, no database server required.
 
 ## Description
 
-**Library of Yore** is a desktop application for tracking your web novel and manga reading progress. Paste a novel or series URL and it automatically fetches the title, author, cover, synopsis, and latest chapter. Track where you left off, filter by status, export your library (Excel, CSV, JSON or XML), and import a library from a file, including the library exports of NovelPhoenix and MangaFire.
+**Library of Yore** is a desktop application for tracking your web novel and manga reading progress. Paste a novel or series URL and it automatically fetches the title, author, cover, synopsis, and latest chapter. Track where you left off, filter by status, export your library (Excel, CSV, JSON or XML), and import a library from a file, including the library exports of NovelPhoenix, MVLEMPYR and MangaFire.
+
+Novels open in the **built-in reader** as clean text, and **Listen** can read them out loud.
 
 A companion **browser extension** lets your reading progress update automatically as you read, on every supported reading site, even when the app window is closed, since Library of Yore runs quietly in the system tray.
 
@@ -141,6 +143,7 @@ On the first normal launch, Library of Yore asks whether it may start automatica
 
 - **Windows 10/11**, or **Linux** from source (see [Linux](#linux))
 - **Python 3.10+** (development only — not needed to run the `.exe`)
+- **For Listen only:** [Paradox](https://github.com/NurAbir/Paradox), a separate free program. It needs Python 3.12 (exactly this version, or `uv`, which brings its own) and at least 3 GB of free space. An NVIDIA graphics card isn't needed
 
 No database server to install — everything is stored locally in a JSON file.
 
@@ -154,7 +157,7 @@ No database server to install — everything is stored locally in a JSON file.
 Download `LibraryOfYore.exe` from the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page. Drop it anywhere and run it. No installation needed, and the built-in reader is included.
 
 **Option B — Installer**
-Download `LibraryOfYore_Setup.exe` and run it to install to Program Files with a Start Menu shortcut.
+Download `LibraryOfYore_Setup.exe` and run it. It adds a Start Menu shortcut, needs no administrator rights, and starts faster than the portable app.
 
 ### 2. First Launch
 
@@ -169,6 +172,10 @@ Already keep a list on NovelPhoenix, MVLEMPYR or MangaFire? Export it there and 
 ### 3. Install the Browser Extension (Optional)
 
 Download `Library.of.Yore.Browser.Extension.zip` from the same [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page and follow the [installation steps](#installing-the-extension) above.
+
+### 4. Set Up Listen (Optional)
+
+Open **Help -> Set Up Listen…** and follow the four steps: install Python 3.12, download Paradox, choose its folder and run its setup. Each step gets a green check mark when it's done. See the [User Manual](USER_MANUAL.md#listening-to-a-chapter).
 
 See the [User Manual](USER_MANUAL.md) for detailed instructions.
 
@@ -223,7 +230,7 @@ On Windows you only need Python. Double-click one of these, and it installs the 
 - **`build.bat`**: the portable app, `dist\LibraryOfYore.exe`
 - **`build_release.bat`**: everything for a release, in the `release\` folder: the portable app, the installer, the browser extension's zip and `SHA256.txt`
 
-> **Note:** the portable app is one large file (about 250 MB; the installer is about 170 MB), because the reader needs a browser engine. It unpacks itself to a temporary folder every time it starts, so it opens more slowly than the installed app.
+> **Note:** the portable app is one large file (about 260 MB; the installer is about 180 MB), because the reader needs a browser engine. It unpacks itself to a temporary folder every time it starts, so it opens more slowly than the installed app.
 
 ### Linux
 
@@ -280,9 +287,13 @@ Library-of-Yore/
 |-- LICENSE
 |-- README.md               # This file
 |-- USER_MANUAL.md          # Detailed user guide
+|-- CHANGELOG.md            # What changed in each version
+|-- CONTRIBUTING.md         # How to help, and how to add a site
+|-- .github/workflows/      # Runs the tests on GitHub, on Windows and Linux
 |
 |-- assets/
 |   |-- logo.png            # App logo
+|   |-- logo_icon.png       # The logo cropped to its circle, for the sidebar
 |   `-- logo.ico            # Windows icon
 |
 |-- Library of Yore Browser Extension/   # Browser extension source (also in Releases as a zip)
@@ -320,6 +331,7 @@ Library-of-Yore/
 |   |-- listener.py         # Listen: starts Paradox, orders the sound and plays it
 |   |-- paradox_guide.py    # Listen: the step-by-step guide for setting Paradox up
 |   |-- speaker_menus.py    # Listen: voice, mix and speed menus
+|   |-- theme.py            # Colors and styles of every window
 |   |-- reader_window.py    # Built-in reader: loads a chapter's page and shows its text, chapter number box, loads the next chapter ahead
 |   |-- reader_script.js    # Runs in the site's page and copies the chapter's text out of it
 |   `-- reader_text.qml     # Draws the text, with smooth scrolling
@@ -332,12 +344,13 @@ Library-of-Yore/
 |   |-- exporting.py        # Excel, CSV, JSON and XML export
 |   |-- updates.py          # GitHub "new version available" check
 |   |-- reading.py          # Chapter links (built, or asked from the site) and saved positions for the reader
-|   |-- listening.py        # Listen: turns a chapter into what is said, and by whom
+|   |-- listening.py        # Listen: turns a chapter into what is said, and by whom; finds Paradox and checks its setup
 |   `-- adblock.py          # Optional ad blocking for the reader (EasyList)
 |
 |-- tests/                  # pytest suite: python -m pytest tests. Each file is named after what it tests
 `-- tools/
     |-- capture_mangafire.py # Saves a real MangaFire page as a test fixture and shows what the scraper extracts
+    |-- install_linux.sh    # Adds the app you built to the Linux application menu
     `-- check_version.py    # Fails if the version differs between config.py, manifest, installer, docs
 ```
 
@@ -374,7 +387,7 @@ All data is stored **locally** — nothing leaves your machine, and no database 
 | Library looks empty / won't load on startup | Since v2.0 this is repaired automatically on next launch (wrong-encoding files are fixed in place, then `.bak`, then quarantine as a last resort) — see [User Manual](USER_MANUAL.md#17-troubleshooting) if you see a message saying the automatic repair itself failed |
 | Existing MongoDB library not detected | The import check only looks at `localhost:27017` (or a custom URI from an old `config.json`) — make sure MongoDB is still running the first time you launch 2.0, then use **File -> Import Existing MongoDB Library…** |
 | Chapters show wrong number | Update to v1.0.1+ — the 4-digit chapter bug is fixed |
-| Extension shows "Disconnected" | Make sure Library of Yore is running (check the system tray). If the status bar says the API is unavailable, another program is using port 7337 — close it and restart the app |
+| Extension says "App not running" | Make sure Library of Yore is running (check the system tray). If the status bar says the API is unavailable, another program is using port 7337 — close it and restart the app |
 | Launching the app again does nothing / opens no window | It is already running. A second launch brings the existing window to the front; the app never opens two copies |
 | Card not updating from extension | Confirm the novel's Source URL matches the site you are reading on, and that Auto-sync is on in the extension's settings. If the popup warns that the extension and app versions differ, reload the extension |
 | New version shows the old window, no **Import** button, or the extension's Add to Library says the app is too old | The old version is still running in the tray and is answering in place of the new one. Right-click the tray icon -> **Quit**, then start the new version. Open `http://127.0.0.1:7337/health` in a browser to see which version is running |
@@ -383,7 +396,10 @@ All data is stored **locally** — nothing leaves your machine, and no database 
 | Flame Comics chapter not detected | Save the title with its main page URL (`/novel/N` for the novel, `/series/N` for the manga), and reload the extension after updating it. The novel and the manga are separate entries |
 | MangaFire chapter not detected | Reload the extension after updating it (`chrome://extensions` -> reload), then refresh the page. If the popup says *This page wasn't recognised as a chapter* it shows the page's path and what the page offered as a chapter label (title, headings, selected chapter): send that text in an issue, since the number is read from the page and MangaFire's layout can change. The saved title's Source URL should be its series page (`https://mangafire.to/title/{id}-{slug}`) |
 | MangaFire title shows no latest chapter, or no cover/author/genres | Needs Microsoft Edge or Google Chrome installed. Open Edit and click **Fetch Metadata** (it can take ~20 s). The app saves the page it received to `%LOCALAPPDATA%\LibraryOfYore\logs\mangafire_last_page.html`; attach that file to an issue and the parser can be fixed against the real page. The extension tracks your progress either way |
-| Card shows chapters "behind" that I can't read for free | Locked (paid) chapters on Flame still count as behind; hover the card to see how many are locked |
+| Card shows chapters "behind" that I can't read for free | Locked (paid) chapters on Flame Comics and Wuxiaworld still count as behind; hover the card to see how many are locked |
+| **Listen** opens a setup guide | Paradox, the program with the voices, isn't installed or its setup isn't finished. Follow the steps in the guide |
+| "Paradox stopped" | The message says why. **Setup Guide…** opens the guide, where you can run the setup again or press **Repair**. **Open Log** shows everything Paradox wrote (`%LOCALAPPDATA%\LibraryOfYore\logs\paradox.log`) |
+| Paradox's setup says "untrusted mount point" (os error 448) | Windows blocks the Python that `uv` installed when an installer started the app. Choose **File -> Exit**, open the app from the Start menu and run the setup again |
 | Synopsis shows "Summary..." prefix | Update to v1.3.0 — the leading label is now stripped automatically |
 | `AttributeError: module 'numpy' has no attribute 'short'` on startup | Update to v1.4.0 — the build now excludes numpy/pandas/matplotlib, which openpyxl only used optionally and which PyInstaller was bundling incompletely |
 | Compiling `installer.iss` says exe not found even though it's there | Update to v1.4.0 — the installer script now anchors its path checks to the script's own folder instead of the compiler's working directory |

@@ -8,7 +8,7 @@ The reader can read to you. **Listen** was contributed by [@Musstavo](https://gi
 
 ### Added
 - **Listen in the reader** (#16): with [Paradox](https://github.com/NurAbir/Paradox) installed, **Listen** reads the chapter out loud with a local voice. The paragraph being read is marked and the page follows it, clicking a paragraph reads from there, and it can go on to the next chapter by itself (off until you turn it on, because it updates your progress). The narrator, the dialogue and the thoughts can each have their own voice, mix of two voices, and speed. The app starts Paradox's server when it's needed and stops it when the reader closes. Paradox isn't included. By [@Musstavo](https://github.com/Musstavo) in [#17](https://github.com/NurAbir/Library-of-Yore/pull/17).
-- **A guide for setting up Paradox**, step by step, when you press **Listen** without it or from **Help -> Set Up Listen…**. It opens the right downloads, finds the folder on any drive, runs Paradox's setup, marks what's done, and can repair a setup whose Python is gone. If Paradox stops, the app says why.
+- **A guide for setting up Paradox**, step by step, when you press **Listen** without it or from **Help -> Set Up Listen…**. It opens the right downloads, finds the folder on any drive, runs Paradox's setup, marks what's done, and can repair a setup whose Python is gone. If you have `uv`, no separate Python is needed. If Paradox stops, the app says why.
 - **Import your MVLEMPYR library** (#18): its JSON export brings in your novels with their links, covers and status, and the highest chapter you marked in each.
 
 ### Fixed
@@ -17,6 +17,7 @@ The reader can read to you. **Listen** was contributed by [@Musstavo](https://gi
 - Menu entries that can't be used right now are shown in gray.
 
 ### Changed
+- The README, manual and contributing guide cover Listen everywhere it matters: requirements, data folder, shortcuts, troubleshooting and FAQ. Older mistakes in them are corrected too.
 - Test files are named after what they test (`test_import_export.py`, `test_site_novelhall.py`), not after a version. The tests are the same.
 - Version bumped to 3.2.0 everywhere (app, extension manifest, installer, README, manual and changelog).
 
