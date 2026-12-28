@@ -39,6 +39,7 @@ Supports **Novelfire**, **NovelPhoenix**, **Wuxiaworld**, **FreeWebNovel**, **MV
 | **Chapter Tracking** | Decimal chapters (2.5, 0.01), a real "Not started" state, chapters behind, and completion %. +1 and progress follow each site's full chapter list, including gaps, chapter 0 and locked (paid) chapters |
 | **Novels and Manga** | Each entry is a novel or a manga; a novel and its manhwa adaptation are tracked separately and never mixed up |
 | **Built-in Reader** | **Read** opens your current chapter in full screen as clean text, and loads the next chapter while you read, so **Next** opens it at once. It has previous/next buttons, a box to go to any chapter by its number, text size and width controls, color themes and optional ad blocking (off by default). Moving on to the next chapter updates your progress. Included in both downloads, nothing extra to install. For novels, not manga |
+| **Listen** | The reader can read chapters out loud with [Paradox](https://github.com/NurAbir/Paradox), a separate local text-to-speech program. Voices, speed, pause, and going on to the next chapter |
 | **Status Management** | Ongoing, Completed, Hiatus, Dropped, Planned. Auto-refresh never overrides a novel you marked Dropped or Planned |
 | **Search & Filter** | Filter by status, search by title/author/notes, sort by last read / rating / progress |
 | **Cover Storage** | Images stored as local files — your entire library lives in one JSON file plus a covers folder, no server required |
@@ -251,6 +252,7 @@ It copies the app to `~/.local/bin` and adds a menu entry with an icon, without 
 - **Sites that block plain requests** need Google Chrome or Microsoft Edge installed. When running from source, `playwright install chromium` works too.
 - **System tray:** if your desktop has no tray, closing the window quits the app. **Start with Windows** isn't shown on Linux.
 - **On X11**, Qt needs the `libxcb-cursor` library (`libxcb-cursor0` on Debian/Ubuntu, `xcb-util-cursor` on Arch).
+- **Listen** needs Qt's sound libraries, which most desktops have (`libva2 libva-drm2 libpulse0` on Debian/Ubuntu, `libva libpulse` on Arch).
 - A build only runs on systems with the same or a newer glibc than the one it was built on.
 
 ### Creating a Windows Installer (optional)

@@ -26,18 +26,21 @@ from PyQt6.QtWebEngineCore import (
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QLabel, QLineEdit, QMainWindow, QMenu, QStackedWidget, QToolBar, QToolButton, QWidget
+    QFileDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSizePolicy, QStackedWidget, QToolBar,
+    QToolButton, QWidget
 )
 
 from config import APP_DATA_DIR, get_asset_path, load_config, save_config
 from ui import theme
-from utils import adblock, matching, reading
+from ui.speaker_menus import SpeakerMenus
+from utils import adblock, listening, matching, reading
 from utils import chapters as ch
 
 POSITIONS_FILE = APP_DATA_DIR / "reading_positions.json"
 ADBLOCK_FILE = APP_DATA_DIR / "adblock.dat"
 SCRIPT_FILE = Path(__file__).with_name("reader_script.js")
 TEXT_FILE = Path(__file__).with_name("reader_text.qml")
+PARADOX_PAGE = "https://github.com/NurAbir/Paradox"
 
 FONT_SIZES = (14, 36)
 WIDTHS = (480, 1400)
@@ -49,6 +52,7 @@ SHOW_PAGE_AFTER = 20      # checks without text before the page itself is shown
 STOP_CHECKING_AFTER = 200
 AHEAD_CHECKS = 60         # checks before the next chapter is no longer waited for
 SCROLL_CHECK_MS = 2000
+PLACE_MS = 200            # how long a chapter takes to scroll to where you stopped
 
 # name: (background, text, title)
 THEMES = {
@@ -164,6 +168,10 @@ class ReaderWindow(QMainWindow):
         self.page_url = ""         # the page whose chapter is open
         self.loading = False
         self.checks = 0
+        self.page_text = None          # the open chapter as reader_script.js read it
+        self.script = []           # and as listening.make_script turns it into speech
+        self.listener = None       # made by the first Listen
+        self.listening = False
         self.closing = False
         self.filter_thread = None
         self.links = {}            # novel_id: {chapter: link}, asked from the sites
@@ -189,6 +197,7 @@ class ReaderWindow(QMainWindow):
         self.resize(1100, 900)
         self._build_browser(bool(cfg.get("reader_block_ads")))
         self._build_toolbar(cfg)
+        self._build_listen_bar(cfg)
         self.setStyleSheet(theme.main_window_stylesheet() + f"""
             QToolBar {{ background: {theme.BG_SURFACE}; border: none; padding: 4px; spacing: 4px; }}
             QToolButton {{ color: {theme.TEXT_PRIMARY}; padding: 5px 9px; border-radius: 5px; }}
@@ -248,6 +257,7 @@ class ReaderWindow(QMainWindow):
         serif = QFont("serif")
         serif.setStyleHint(QFont.StyleHint.Serif)
         self.text.setProperty("fontFamily", QFontInfo(serif).family())
+        self.text.blockClicked.connect(self._read_from)
         self.text_box = QWidget.createWindowContainer(self.text_view)
         self.text_box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -323,6 +333,8 @@ class ReaderWindow(QMainWindow):
         self._add_menu(bar, "Scrolling", "How long the page glides", SCROLLING, self.scrolling,
                        self._set_scrolling)
         bar.addSeparator()
+        self.listen_action = self._add_switch(
+            bar, "Listen", False, self._set_listening, "Read the chapter out loud with Paradox")
         self.ads_action = self._add_switch(
             bar, "Block ads", self.interceptor.enabled, self._set_block_ads,
             "Block ads on the site's pages")
@@ -361,6 +373,44 @@ class ReaderWindow(QMainWindow):
         action.setShortcut(QKeySequence("F11"))
         action.triggered.connect(lambda checked=False: self._switch_full_screen())
         self.addAction(action)
+
+    def _build_listen_bar(self, cfg: dict):
+        """The controls at the bottom, shown while listening."""
+        bar = QToolBar()
+        bar.setMovable(False)
+        bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, bar)
+        self.pause_action = self._add_switch(
+            bar, "Pause", False, self._set_paused, "Pause or go on (Ctrl+P)")
+        self.pause_action.setShortcut(QKeySequence("Ctrl+P"))
+        self.shortcut_actions.append(self.pause_action)
+        self._add_action(bar, "Stop", lambda: self.listen_action.setChecked(False), "Stop reading out loud")
+        bar.addSeparator()
+        self.narrator = SpeakerMenus("Narrator", "Who reads", "listen_voice", "listen", cfg, _save_setting, self)
+        self.speakers = {
+            listening.DIALOGUE: SpeakerMenus(
+                "Dialogue", 'Who says what is between "double quotes"',
+                "listen_dialogue", "listen_dialogue", cfg, _save_setting, self, True),
+            listening.THOUGHTS: SpeakerMenus(
+                "Thoughts", "Who says what is between 'single quotes'",
+                "listen_thoughts", "listen_thoughts", cfg, _save_setting, self, True),
+        }
+        for menus in (self.narrator, *self.speakers.values()):
+            bar.addWidget(menus.button)
+            menus.changed.connect(self._use_readers)
+        bar.addSeparator()
+        self.continue_action = self._add_switch(
+            bar, "Continue to next chapter", bool(cfg.get("listen_continue", True)),
+            self._set_continue,
+            "Go on by itself when the chapter ends. This updates your progress")
+        space = QWidget()
+        space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(space)
+        self.listen_label = QLabel()
+        self.listen_label.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; padding: 0 8px;")
+        bar.addWidget(self.listen_label)
+        bar.hide()
+        self.listen_bar = bar
 
     def _add_chapter_box(self, bar):
         """The box with the open chapter's number, where another can be typed."""
@@ -431,6 +481,7 @@ class ReaderWindow(QMainWindow):
         if novel._id == self.novel_id and self.page_url and _same_page(url, self.page_url):
             self._show_progress()
             return   # this chapter is open already
+        self.listen_action.setChecked(False)
         self._forget_question()
         if novel._id != self.novel_id:
             self._stop_ahead()
@@ -632,6 +683,9 @@ class ReaderWindow(QMainWindow):
         """Look for the chapter text until it's there."""
         self.statusBar().clearMessage()
         self.page_url = ""
+        if self.listening:
+            self.listener.clear()
+            self.listen_label.setText("Loading\u2026")
         self.progress_button.hide()
         self.checks = 0
         self.loading = True
@@ -664,6 +718,8 @@ class ReaderWindow(QMainWindow):
 
     def _stop_loading(self):
         self.loading = False
+        if self.listening:
+            self._stop_listening("There's no chapter text on this page to read.")
         if not self.page_url:
             self.chapter_label.setText("")
         self._show_view()
@@ -729,6 +785,8 @@ class ReaderWindow(QMainWindow):
     def _show_chapter(self, result):
         self.check_timer.stop()
         self.loading = False
+        self.page_text = result
+        self.script = self._make_script(result)
         self.page_url = result["url"]
         # Only the page it was saved for, not whichever opens next
         self.scroll = self.restore_scroll if _same_page(self.page_url, self.restore_url) else 0.0
@@ -741,6 +799,10 @@ class ReaderWindow(QMainWindow):
         self._show_view()
         self._chapter_opened(result["url"], result["title"], result.get("novel") or "")
         self.next_link = result.get("next") or ""
+        if self.listening and self.scroll > 0:
+            QTimer.singleShot(PLACE_MS, self._read_from_here)   # once the text is at your place
+        elif self.listening:
+            self._read_chapter(None)
         self._load_ahead()
 
     # Loading the next chapter ahead
@@ -793,6 +855,7 @@ class ReaderWindow(QMainWindow):
             if reading.chapter_from_page(result["url"], result["title"])[0] is not None:
                 self.ahead_timer.stop()
                 self.ahead.result = result
+                self._prepare_next()
 
         self._read_page(page, answered)
 
@@ -883,6 +946,173 @@ class ReaderWindow(QMainWindow):
         self.progress_changed.emit(self.novel_id, self.chapter)
         self._set_back(None)
         self._show_progress()
+
+    # Reading out loud
+
+    def _set_listening(self, enabled: bool):
+        if not enabled:
+            self._stop_listening()
+            return
+        if not self.page_url:
+            self._stop_listening("Open a chapter first.")
+            return
+        if self.listener is None and not self._make_listener():
+            self._stop_listening()
+            return
+        self.listener.folder = listening.find_paradox(str(load_config().get("paradox_folder") or ""))
+        self.listening = True
+        self.text.setProperty("listening", True)
+        self.pause_action.setChecked(False)
+        self.listen_bar.show()
+        self._read_from_here()
+
+    def _read_from_here(self):
+        """Read from what is on the screen, not from the top."""
+        if self.listening and self.page_url:
+            self._call_text("findFirstShown")
+            self._read_chapter(self.text.property("firstShown"))
+
+    def _make_listener(self) -> bool:
+        try:
+            from ui.listener import Listener
+        except ImportError as e:
+            QMessageBox.information(self, "Can't Play Sound", f"Qt's sound support didn't load: {e}")
+            return False
+        port = _limit(load_config().get("paradox_port"), listening.DEFAULT_PORT, (1, 65535))
+        narrator, others = self._readers()
+        self.listener = Listener(port, narrator, self)
+        self.listener.others = others
+        self.listener.reading.connect(lambda number: self._call_text("speak", number))
+        self.listener.status.connect(self.listen_label.setText)
+        self.listener.finished.connect(self._chapter_read)
+        self.listener.failed.connect(self._listening_failed)
+        self.listener.paradox_missing.connect(self._ask_for_paradox)
+        self.listener.voices_found.connect(self._show_voices)
+        return True
+
+    def _read_chapter(self, block):
+        if not self.script:
+            self._stop_listening("There's no text to read here.")
+            return
+        self.listener.start(self.script, block)
+        self._prepare_next()
+
+    def _make_script(self, result: dict) -> list:
+        return listening.make_script(result["heading"], result["blocks"], tuple(self._readers()[1]))
+
+    def _prepare_next(self):
+        """Let the first words of the next chapter be made before this one ends."""
+        if not self.listening:
+            return
+        script = []
+        if self.ahead.result is not None and self.continue_action.isChecked():
+            script = self._make_script(self.ahead.result)
+        self.listener.prepare(script)
+
+    def _set_continue(self, enabled: bool):
+        _save_setting("listen_continue", enabled)
+        self._prepare_next()
+
+    def _read_from(self, number: int):
+        if self.listening:
+            self.pause_action.setChecked(False)
+            self.listener.jump(number)
+
+    def _chapter_read(self):
+        if self.continue_action.isChecked():
+            self.listen_label.setText("Next chapter\u2026")
+            self.go_next()
+        else:
+            self._stop_listening()
+
+    def _stop_listening(self, message: str = ""):
+        self.listening = False
+        if self.listener is not None:
+            self.listener.clear()
+            self.listener.prepare([])
+        self.text.setProperty("listening", False)
+        self.text.setProperty("spokenBlock", -2)
+        self.listen_bar.hide()
+        self.listen_action.setChecked(False)
+        if message:
+            self.statusBar().showMessage(message, 8000)
+
+    def _listening_failed(self, message: str):
+        self._stop_listening()
+        QMessageBox.warning(self, "Can't Read Out Loud", message)
+
+    def _ask_for_paradox(self):
+        self._stop_listening()
+        box = QMessageBox(self)
+        box.setWindowTitle("Paradox Not Found")
+        box.setText("Reading out loud needs Paradox, a separate program with the voices.")
+        box.setInformativeText("If it's already set up, choose its folder. Otherwise you can download it from its page.")
+        choose = box.addButton("Choose Folder\u2026", QMessageBox.ButtonRole.AcceptRole)
+        web = box.addButton("Download Paradox", QMessageBox.ButtonRole.HelpRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        if box.clickedButton() is web:
+            webbrowser.open(PARADOX_PAGE)
+        elif box.clickedButton() is choose:
+            folder = QFileDialog.getExistingDirectory(self, "Paradox Folder")
+            if not folder:
+                return
+            if listening.server_command(Path(folder)) is None:
+                QMessageBox.warning(
+                    self, "Paradox Not Found",
+                    "This folder has no Paradox that's ready to use. It needs server/server.py "
+                    "and the .venv folder that Paradox's setup makes.")
+                return
+            _save_setting("paradox_folder", folder)
+            self.listen_action.setChecked(True)
+
+    def _set_paused(self, paused: bool):
+        self.pause_action.setText("Resume" if paused else "Pause")
+        if self.listener is not None and self.listening:
+            self.listener.set_paused(paused)
+
+    def _show_voices(self, voices: list):
+        if not voices:
+            return
+        # The chapters are in English, so other languages would sound wrong
+        english = []
+        for voice in voices:
+            if voice[:1] in ("a", "b"):
+                english.append(voice)
+        self.narrator.show_voices(english or voices)
+        for menus in self.speakers.values():
+            menus.show_voices(english or voices)
+
+    def _readers(self) -> tuple:
+        """The narrator, and those of the others who differ from it."""
+        narrator = self.narrator.reader()
+        others = {}
+        for kind, menus in self.speakers.items():
+            reader = menus.reader(narrator)
+            if reader != narrator:
+                others[kind] = reader
+        return narrator, others
+
+    def _use_readers(self):
+        narrator, others = self._readers()
+        is_new = False
+        if self.page_text is not None:
+            script = self._make_script(self.page_text)
+            is_new = script != self.script
+        if is_new:
+            # Paragraphs are cut up differently now, so start this one again
+            self.script = script
+            if self.listening and self.listener.active:
+                block = self.listener.current_block()
+                self.listener.clear()
+                self.listener.set_readers(narrator, others)
+                self.pause_action.setChecked(False)
+                self._read_chapter(block)
+                return
+        if self.listener is None or (narrator, others) == (self.listener.narrator, self.listener.others):
+            return
+        self.listener.set_readers(narrator, others)
+        self._prepare_next()
 
     # Mouse wheel and keys
 
@@ -981,7 +1211,10 @@ class ReaderWindow(QMainWindow):
         if url:
             self._open_page(url)
         else:
-            self.statusBar().showMessage(f"There's no {direction} chapter link on this page.", 5000)
+            message = f"There's no {direction} chapter link on this page."
+            self.statusBar().showMessage(message, 5000)
+            if self.listening and not self.listener.active:
+                self._stop_listening(message)
 
     def _neighbour_link(self, direction: str) -> str:
         novel = self.repo.get_by_id(self.novel_id)
@@ -1082,6 +1315,9 @@ class ReaderWindow(QMainWindow):
     def closeEvent(self, event):
         if self.reader_action.isChecked():
             self._read_scroll()
+        self._stop_listening()
+        if self.listener is not None:
+            self.listener.close()
         self.closing = True
         self.check_timer.stop()
         self.scroll_timer.stop()

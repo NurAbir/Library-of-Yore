@@ -134,6 +134,7 @@ def check_reader() -> int:
         from ui.reader_window import self_check
         self_check(app)
         import adblock  # noqa: F401
+        import ui.listener  # noqa: F401
         return 0
     except Exception:
         (APP_DATA_DIR / "reader_check.txt").write_text(traceback.format_exc(), encoding="utf-8")

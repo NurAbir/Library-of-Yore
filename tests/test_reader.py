@@ -195,7 +195,9 @@ def reader(tmp_path, monkeypatch):
         chapter_label=silent, progress_button=silent, check_timer=silent, reader_action=silent,
         repo=types.SimpleNamespace(get_by_id=lambda novel_id: novel),
         setWindowTitle=lambda title: None, _update_filters=lambda: None, _read_scroll=lambda: None,
-        _show_view=lambda: None, _show_progress=lambda: None)
+        _show_view=lambda: None, _show_progress=lambda: None,
+        listening=False, listen_label=silent, _make_script=lambda result: result["blocks"],
+        listen_action=types.SimpleNamespace(setChecked=lambda on: setattr(fake, "listening", on)))
 
     def ask_link(asked_novel, chapter, otherwise=None):
         fake.question += 1
@@ -437,7 +439,7 @@ def ahead(reader):
     reader.view.setPage = lambda page: None
     reader._run_script = lambda *a: reader.messages.append("followed the page's link")
     for name in ("_load_ahead", "_stop_ahead", "_open_ahead", "_neighbour_link", "_follow", "_check_ahead",
-                 "_ahead_loaded"):
+                 "_ahead_loaded", "_prepare_next"):
         setattr(reader, name, types.MethodType(getattr(rw.ReaderWindow, name), reader))
     reader._read_page = lambda page, callback: callback(
         {"url": page.address, "title": "", "heading": "", "blocks": [{"kind": "text", "text": "x"}]})
@@ -477,3 +479,58 @@ def test_nothing_is_loaded_ahead_of_the_latest_chapter(ahead):
     ahead.chapter = "12"
     ahead._load_ahead()
     assert ahead.ahead.url == "" and ahead.ahead.page.address == "about:blank"
+
+
+# Listening while the page changes
+
+@pytest.fixture
+def listening_ahead(ahead):
+    """The reader above, reading out loud."""
+    from ui import reader_window as rw
+    calls = []
+    ahead.calls = calls
+    ahead.listening = True
+    ahead.continue_action = types.SimpleNamespace(isChecked=lambda: True)
+    ahead.listener = types.SimpleNamespace(
+        active=False,
+        clear=lambda: calls.append("clear"),
+        start=lambda script, block: calls.append(("start", script, block)),
+        prepare=lambda script: calls.append(("prepare", script)))
+    ahead._stop_listening = lambda message="": calls.append(("stop", message))
+    for name in ("_read_chapter", "_chapter_read", "go_next", "_open_neighbour"):
+        setattr(ahead, name, types.MethodType(getattr(rw.ReaderWindow, name), ahead))
+    return ahead
+
+
+def test_the_next_chapter_is_spoken_from_the_page_loaded_ahead(listening_ahead):
+    reader = listening_ahead
+    reader._check_ahead()
+    words = reader.ahead.result["blocks"]
+    assert reader.calls == [("prepare", words)]
+    reader._chapter_read()
+    assert reader.chapter == "8"
+    assert ("start", words, None) in reader.calls and "clear" not in reader.calls
+
+
+def test_listening_goes_on_after_a_page_that_loads_slowly(listening_ahead):
+    reader = listening_ahead
+    reader._chapter_read()                           # nothing is there yet
+    assert reader.loading and reader.calls == ["clear"]
+    reader._read_page(reader.page, reader._page_checked)
+    assert reader.calls[1][0] == "start"
+
+
+def test_listening_ends_where_there_is_no_next_chapter(listening_ahead):
+    reader = listening_ahead
+    reader.chapter = "12"
+    reader._open_neighbour("next")
+    assert reader.calls == [("stop", "There's no next chapter link on this page.")]
+
+
+def test_opening_a_novel_stops_listening_but_not_the_open_chapter(listening_ahead):
+    reader = listening_ahead
+    reader.open_novel(reader.novel)
+    assert reader.listening
+    reader.novel._id = "n2"
+    reader.open_novel(reader.novel)
+    assert not reader.listening

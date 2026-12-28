@@ -2,6 +2,11 @@
 
 All notable changes to Library of Yore.
 
+## [Unreleased]
+
+### Added
+- **Listen in the reader** (#16): with [Paradox](https://github.com/NurAbir/Paradox) installed, **Listen** reads the chapter out loud with a local voice. The paragraph being read is marked and the page follows it, clicking a paragraph reads from there, and it can go on to the next chapter by itself. The narrator, the dialogue and the thoughts can each have their own voice, mix of two voices, and speed. The app starts Paradox's server when it's needed and stops it when the reader closes. Paradox isn't included: if it's missing, **Listen** shows where to download it.
+
 ## [3.1.0] - 2026-12-26
 
 Go to any chapter by its number in the reader, and two new sites. The built-in reader these changes build on is by [@Musstavo](https://github.com/Musstavo) ([#15](https://github.com/NurAbir/Library-of-Yore/pull/15)).
