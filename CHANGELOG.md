@@ -2,6 +2,18 @@
 
 All notable changes to Library of Yore.
 
+## [3.2.1] - 2027-01-01
+
+Clear licenses. The app itself works the same as 3.2.0.
+
+### Added
+- **Help -> Licenses…** shows the licenses of the app and of all the software inside it. The installer also puts them in a `licenses` folder beside the app.
+- Every build now contains the license texts of everything packed into it. `build.py` collects them from the installed packages, so the list always fits the build.
+
+### Changed
+- The README and manual now say which license applies to what. The source code and the browser extension stay under the MIT license. The downloads are under the GNU GPL v3, because they contain PyQt6. This is also true of the earlier downloads, which didn't say so.
+- Version bumped to 3.2.1 everywhere (app, extension manifest, installer, README, manual and changelog).
+
 ## [3.2.0] - 2026-12-28
 
 The reader can read to you. **Listen** was contributed by [@Musstavo](https://github.com/Musstavo). Thank you!

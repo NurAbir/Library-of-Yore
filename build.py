@@ -26,6 +26,7 @@ BUILD_DIR = os.path.join(BASE_DIR, "build")
 INSTALLER_DIR = os.path.join(BASE_DIR, "installer")
 RELEASE_DIR = os.path.join(BASE_DIR, "release")
 EXTENSION_DIR = os.path.join(BASE_DIR, "Library of Yore Browser Extension")
+LICENSES_DIR = os.path.join(BUILD_DIR, "licenses")   # collected for each build
 SPEC_FILE = os.path.join(BASE_DIR, "LibraryOfYore.spec")
 
 COMMON_HIDDEN_IMPORTS = [
@@ -50,6 +51,8 @@ COMMON_HIDDEN_IMPORTS = [
     "ui.speaker_menus",
     "ui.paradox_guide",
     "ui.import_dialog",
+    "ui.licenses_dialog",
+    "utils.licenses",
     "database.connection",
     "database.models",
     "database.legacy_mongo",
@@ -102,6 +105,7 @@ COMMON_ADD_DATA = [
     f"utils{os.pathsep}utils",
     f"assets{os.pathsep}assets",
     f"config.py{os.pathsep}.",
+    f"{LICENSES_DIR}{os.pathsep}licenses",
 ]
 
 
@@ -145,6 +149,15 @@ def check_dependencies():
         sys.exit(1)
 
 
+def collect_licenses():
+    """Gather the license texts that have to go with the app. It contains
+    PyQt6, which is under the GNU GPL v3, so it may not be shared without them."""
+    tool = os.path.join(BASE_DIR, "tools", "collect_licenses.py")
+    if subprocess.run([sys.executable, tool, LICENSES_DIR]).returncode != 0:
+        print("ERROR: The licenses couldn't be collected, and the app must not be shared without them.")
+        sys.exit(1)
+
+
 def _base_cmd(onefile=False):
     cmd = [
         sys.executable, "-m", "PyInstaller",
@@ -168,6 +181,7 @@ def _base_cmd(onefile=False):
 def _run_pyinstaller(onefile: bool) -> str:
     """Build the app, check its reader and return the path of the program."""
     check_dependencies()
+    collect_licenses()
     cmd = _base_cmd(onefile=onefile)
     print("Running PyInstaller (" + ("single-file" if onefile else "folder") + " mode)...")
     print(" ".join(cmd), flush=True)

@@ -316,6 +316,7 @@ class MainWindow(QMainWindow):
         help_menu.addAction(self.auto_update_action)
         help_menu.addSeparator()
         help_menu.addAction("Set Up Listen\u2026", self._show_listen_guide)
+        help_menu.addAction("Licenses\u2026", self._show_licenses)
         help_menu.addAction("About", self._show_about)
 
         # Central widget with splitter
@@ -616,6 +617,10 @@ class MainWindow(QMainWindow):
     def _open_url(self, url: str):
         if url:
             webbrowser.open(url)
+
+    def _show_licenses(self):
+        from ui.licenses_dialog import LicensesDialog
+        LicensesDialog(self).exec()
 
     def _show_listen_guide(self):
         from ui.paradox_guide import ParadoxGuide
@@ -1014,6 +1019,8 @@ class MainWindow(QMainWindow):
             "Flame Comics (novels and manga), MangaFire (manga), MVLEMPYR, NovelHall</p>"
             "<p>Built with Python and PyQt6. Stored locally — no database server required.</p>"
             f"<p><b>Browser Extension API:</b> localhost:{api_server.PORT}</p>"
+            "<p>Copyright (c) 2026 Library of Yore Contributors. Free and open source, with no warranty. "
+            "See Help -&gt; Licenses.</p>"
         )
 
     def _show_api_error(self):

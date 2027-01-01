@@ -1,6 +1,6 @@
 # Library of Yore — User Manual
 
-**Version 3.2.0**
+**Version 3.2.1**
 
 A complete guide to installing, using, and troubleshooting Library of Yore, your personal desktop tracker for web novels and manga.
 
@@ -740,6 +740,8 @@ python main.py
 
 > **The reader is checked in every build.** The build opens the finished app once as `LibraryOfYore --check-reader` and stops with an error if the built-in reader doesn't work in it. PyInstaller itself only warns when a package such as `PyQt6-WebEngine` is missing.
 
+> **If you share your build:** it contains PyQt6, so it's under the GNU GPL v3. Keep the licenses in it (the build adds them by itself) and give people the source code it was made from, with your changes.
+
 ### Adding a New Scraper
 
 1. Create `scrapers/mysite.py` inheriting from `BaseScraper`
@@ -970,6 +972,9 @@ On the first launch the app asks. You can also turn it on or off at any time fro
 **Q: Where do I download the browser extension?**
 From the [Releases](https://github.com/NurAbir/Library-of-Yore/releases) page on GitHub. Download `Library.of.Yore.Browser.Extension.zip` from the latest release and follow the instructions in [Section 10](#10-browser-extension).
 
+**Q: Is it free, and may I share it?**
+Yes. The source code is under the MIT license. The downloads contain PyQt6, so they are under the GNU GPL v3: you can share them too, as long as they stay under that license and people can get the source code, which is on the [releases page](https://github.com/NurAbir/Library-of-Yore/releases) with every version. **Help -> Licenses…** shows the texts. Just using the app asks nothing of you.
+
 **Q: Can the app read chapters to me?**
 Yes. Open a novel with **Read** and press **Listen**. The voices come from Paradox, a separate free program that you set up once; **Help -> Set Up Listen…** takes you through it. See [Listening to a Chapter](#listening-to-a-chapter).
 
@@ -1006,7 +1011,7 @@ Make sure you replaced `scrapers/novelfire.py` with the v1.3.0 version and rebui
 
 **Happy Reading!**
 
-*Library of Yore v3.2.0*
+*Library of Yore v3.2.1*
 
 The built-in reader, **Listen**, Linux support and the **Keep Running in Tray When Closed** option were contributed by [@Musstavo](https://github.com/Musstavo).
 

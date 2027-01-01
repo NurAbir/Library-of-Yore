@@ -38,6 +38,12 @@ Thank you for your interest in contributing!
 
 `config.APP_VERSION` is the source of truth; `python tools/check_version.py` (run by CI) fails if the extension manifest, `installer.iss`, the README badge, the manual or the changelog disagree. The app's update check reads GitHub's *latest* release, so tag releases `v.X.Y.Z` (such as `v.3.2.0`), mark the newest one **Latest**, and attach `LibraryOfYore.exe`, `LibraryOfYore_Setup.exe` and `Library.of.Yore.Browser.Extension.zip` with exactly these names. On Windows, double-clicking `build_release.bat` makes every file for the release, with those names, in the `release\` folder.
 
+### Licenses
+
+The source code is under the MIT license, and so is what you contribute. Builds contain PyQt6 and are under the GNU GPL v3, so only add a package whose license fits the GPL v3 (MIT, BSD, Apache 2.0, MPL 2.0 and LGPL do).
+
+`build.py` runs `tools/collect_licenses.py`, which puts the license texts of all packages from `requirements.txt` into the build. `tests/test_licenses.py` fails if a package comes without its text. Then add the text to `licenses/` and its name to `TEXTS` in that tool.
+
 ### Listen and Paradox
 
 [Paradox](https://github.com/NurAbir/Paradox) is a separate program and isn't part of the app or its build. The app starts its server and asks it for sound over HTTP on this computer.

@@ -1,0 +1,36 @@
+Library of Yore
+Copyright (c) 2026 Library of Yore Contributors
+
+
+THE SOURCE CODE is under the MIT license. Its text is in LICENSE.txt.
+
+THE PROGRAMS YOU CAN DOWNLOAD (LibraryOfYore.exe, the installer, and every
+other build made with build.py) also contain software by other people. One
+part of it, PyQt6, is under the GNU General Public License, version 3. That is
+why these programs as a whole are distributed under the GNU GPL v3. Its text
+is in GPL-3.0.txt.
+
+What that means for you:
+
+  - You can use, copy, change, share and even sell the program.
+  - If you pass it on, changed or not, it has to stay under the GPL v3, and
+    the people who get it must be able to get its source code too.
+  - It comes with no warranty, as far as the law allows.
+
+Just running the program asks nothing of you.
+
+
+WHERE THE SOURCE CODE IS
+
+Every version is on https://github.com/NurAbir/Library-of-Yore/releases
+beside its downloads, as "Source code". build.bat makes the program from it.
+
+
+THE BROWSER EXTENSION contains no PyQt6. It is under the MIT license.
+
+PARADOX, the program with the voices for Listen, is a separate program and
+isn't included here.
+
+THE OTHER SOFTWARE inside the programs, with its licenses and where to get its
+source code, is listed in THIRD-PARTY.txt. That file is made with each build,
+so it's only in the programs and not in the source code.

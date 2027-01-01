@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6.x: https://jrsoftware.org/isdl.php
 
 #define MyAppName     "Library of Yore"
-#define MyAppVersion  "3.2.0"
+#define MyAppVersion  "3.2.1"
 #define MyAppPublisher "LibraryOfYore"
 #define MyAppExeName  "LibraryOfYore.exe"
 
@@ -91,6 +91,11 @@ Source: "{#MyExePath}"; DestDir: "{app}"; Flags: ignoreversion
 #else
 ; Folder build: the exe plus its _internal\ dependencies and assets\.
 Source: "{#MyDistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+
+; The license texts, where they are easy to find. They are inside the app too.
+#if FileExists(SourcePath + "build\licenses\NOTICE.txt")
+Source: "{#SourcePath}build\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 #endif
 
 [Icons]

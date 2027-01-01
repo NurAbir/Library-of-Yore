@@ -11,8 +11,8 @@ Built with Python and PyQt6 — stored locally, no database server required.
 [![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://python.org)
 [![PyQt6](https://img.shields.io/badge/PyQt6-6.4+-green.svg)](https://riverbankcomputing.com/software/pyqt)
 [![Storage](https://img.shields.io/badge/Storage-Local%20JSON-lightgrey.svg)]()
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-3.2.0-orange.svg)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/License-MIT_source_%7C_GPL_v3_builds-yellow.svg)](#license)
+[![Version](https://img.shields.io/badge/Version-3.2.1-orange.svg)](CHANGELOG.md)
 
 </div>
 
@@ -284,7 +284,8 @@ Library-of-Yore/
 |-- build_release.bat       # One click: portable app, installer, extension zip and checksums in release\
 |-- installer.iss           # Inno Setup installer config (folder-mode build)
 |-- .gitignore
-|-- LICENSE
+|-- LICENSE                 # MIT, for the source code
+|-- licenses/               # GPL v3 and the other texts that go into every build
 |-- README.md               # This file
 |-- USER_MANUAL.md          # Detailed user guide
 |-- CHANGELOG.md            # What changed in each version
@@ -329,6 +330,7 @@ Library-of-Yore/
 |   |-- add_novel_dialog.py # Add/Edit novel with live scraping
 |   |-- import_dialog.py    # Import preview + background worker that finds links, details and covers
 |   |-- listener.py         # Listen: starts Paradox, orders the sound and plays it
+|   |-- licenses_dialog.py  # Help -> Licenses
 |   |-- paradox_guide.py    # Listen: the step-by-step guide for setting Paradox up
 |   |-- speaker_menus.py    # Listen: voice, mix and speed menus
 |   |-- theme.py            # Colors and styles of every window
@@ -343,12 +345,14 @@ Library-of-Yore/
 |   |-- importing.py        # Reading CSV/JSON/XML/TXT library files, import plan, filling in imported entries
 |   |-- exporting.py        # Excel, CSV, JSON and XML export
 |   |-- updates.py          # GitHub "new version available" check
+|   |-- licenses.py         # Finds the license texts for Help -> Licenses
 |   |-- reading.py          # Chapter links (built, or asked from the site) and saved positions for the reader
 |   |-- listening.py        # Listen: turns a chapter into what is said, and by whom; finds Paradox and checks its setup
 |   `-- adblock.py          # Optional ad blocking for the reader (EasyList)
 |
 |-- tests/                  # pytest suite: python -m pytest tests. Each file is named after what it tests
 `-- tools/
+    |-- collect_licenses.py # Gathers the licenses of everything in a build (build.py runs it)
     |-- capture_mangafire.py # Saves a real MangaFire page as a test fixture and shows what the scraper extracts
     |-- install_linux.sh    # Adds the app you built to the Linux application menu
     `-- check_version.py    # Fails if the version differs between config.py, manifest, installer, docs
@@ -434,7 +438,11 @@ See [CHANGELOG.md](CHANGELOG.md) for version history.
 
 ## License
 
-[MIT](LICENSE) — free to use, modify, and distribute.
+- **Source code:** [MIT](LICENSE). Use it, change it and share it, and keep the license file with your copy.
+- **The downloads** (`LibraryOfYore.exe`, `LibraryOfYore_Setup.exe`) and every other build: [GNU GPL v3](licenses/GPL-3.0.txt), because they contain [PyQt6](https://www.riverbankcomputing.com/software/pyqt/), which is under that license. If you pass a build on, it has to stay under the GPL v3, and people must be able to get its source code. Each [release](https://github.com/NurAbir/Library-of-Yore/releases) has it beside the downloads.
+- **Browser extension:** MIT. It contains no PyQt6.
+
+Just running the app asks nothing of you. **Help -> Licenses…** shows all the texts, including those of the other software inside. [licenses/NOTICE.txt](licenses/NOTICE.txt) explains it in short.
 
 ---
 
